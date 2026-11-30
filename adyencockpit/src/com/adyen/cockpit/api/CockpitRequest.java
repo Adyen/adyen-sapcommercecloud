@@ -1,7 +1,11 @@
 package com.adyen.cockpit.api;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -45,6 +49,20 @@ public class CockpitRequest
 	public String param(final String name)
 	{
 		return request.getParameter(name);
+	}
+
+	/** All values of a query parameter, in order of appearance; empty when the parameter is absent. */
+	public List<String> params(final String name)
+	{
+		final String[] values = request.getParameterValues(name);
+		return values == null ? List.of() : List.of(values);
+	}
+
+	/** The names of all query parameters of the request, unmodifiable. */
+	public Set<String> paramNames()
+	{
+		final Map<String, String[]> map = request.getParameterMap();
+		return map == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(map.keySet()));
 	}
 
 	public String correlationId()

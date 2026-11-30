@@ -7,16 +7,37 @@ export interface Page<T> {
   next?: string;
 }
 
-/** What a page request may carry; names match the backend's query parameters. */
+export type SortDirection = 'asc' | 'desc';
+
+/** One sort key; sent as `sort=<field>,<direction>`. */
+export interface SortSpec {
+  field: string;
+  direction: SortDirection;
+}
+
+/**
+ * What a list request may carry; names match the backend's query parameters (see ListQuery).
+ *
+ * `sort` is one key per entry, in priority order. `filters` maps a field to its values; several values are sent
+ * as the repeated parameter (`status=stuck&status=failed`).
+ *
+ * Client rule: changing the sort or any filter restarts the listing, so the caller sets `pageNumber` to 1 and
+ * drops `next` (a cursor of the previous listing means nothing for the new one). The server does not do it.
+ */
 export interface PageQuery {
   pageNumber?: number;
   pageSize?: number;
   next?: string;
+  sort?: SortSpec[];
+  filters?: Record<string, string[]>;
 }
 
-/** Query parameters for a paged route: only the fields that are set, `next` passed back unchanged. */
-export function pageParams(query: PageQuery): Record<string, string> {
-  const params: Record<string, string> = {};
+/**
+ * Query parameters for a list route: only the fields that are set, `next` passed back unchanged. A repeated
+ * parameter (sort keys, several filter values) becomes an array; empty arrays and blank values are skipped.
+ */
+export function pageParams(query: PageQuery): Record<string, string | string[]> {
+  const params: Record<string, string | string[]> = {};
   if (query.pageNumber !== undefined) {
     params['pageNumber'] = String(query.pageNumber);
   }
@@ -25,6 +46,16 @@ export function pageParams(query: PageQuery): Record<string, string> {
   }
   if (query.next) {
     params['next'] = query.next;
+  }
+  const sort = (query.sort ?? []).filter((s) => s.field.trim()).map((s) => `${s.field},${s.direction}`);
+  if (sort.length > 0) {
+    params['sort'] = sort;
+  }
+  for (const [name, values] of Object.entries(query.filters ?? {})) {
+    const kept = values.map((v) => v.trim()).filter((v) => v);
+    if (kept.length > 0) {
+      params[name] = kept;
+    }
   }
   return params;
 }
