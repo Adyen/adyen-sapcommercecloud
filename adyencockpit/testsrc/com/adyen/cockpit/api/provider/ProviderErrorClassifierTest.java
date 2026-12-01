@@ -3,6 +3,7 @@ package com.adyen.cockpit.api.provider;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.net.ConnectException;
@@ -223,5 +224,19 @@ public class ProviderErrorClassifierTest
 		assertFalse(error.toString().contains("AQE-secret"));
 		assertFalse(String.valueOf(exception.getMessage()).contains("AQE-secret"));
 		assertFalse(exception.details().toString().contains("AQE-secret"));
+	}
+
+	@Test
+	public void defaultMessageIsMerchantFacingAndNeverNamesTheCode()
+	{
+		for (final com.adyen.cockpit.api.ErrorCode code : com.adyen.cockpit.api.ErrorCode.values())
+		{
+			if (code.name().startsWith("PROVIDER_"))
+			{
+				final String message = new ProviderError(code, Provider.ADYEN, null, null).toException(null).getMessage();
+				assertFalse(code + ": " + message, message.contains("PROVIDER_"));
+				assertTrue(code + ": " + message, message.startsWith("The payment provider "));
+			}
+		}
 	}
 }

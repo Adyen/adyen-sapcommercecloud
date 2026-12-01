@@ -76,6 +76,11 @@ public class AdyenCockpitApiServlet extends HttpServlet
 				return;
 			}
 			final CockpitRequest cockpitRequest = new CockpitRequest(request, match.get().pathVariables(), correlationId);
+			if (route.write())
+			{
+				// ADR 0002 step 5: the limit holds for every write route, whether or not the handler reads the body.
+				cockpitRequest.checkBodySize();
+			}
 			if (route.dangerous())
 			{
 				final JsonNode json = cockpitRequest.json();
@@ -123,7 +128,7 @@ public class AdyenCockpitApiServlet extends HttpServlet
 			final String correlationId, final Exception e) throws IOException
 	{
 		// The exception type only: a message here could carry a submitted key or Adyen's reply.
-		LOG.error("Cockpit request {} {} failed with {} ({}), correlationId {}.", request.getMethod(), path,
+		LOG.error("Cockpit request {} {} failed with {} ({}), correlationId {}.", request.getMethod(), loggable(path),
 				ErrorCode.INTERNAL_ERROR, e.getClass().getSimpleName(), correlationId);
 		send(response, ErrorCode.INTERNAL_ERROR.status(), new ApiError(ErrorCode.INTERNAL_ERROR.name(),
 				"The request could not be completed.", null, null, correlationId));
@@ -135,15 +140,27 @@ public class AdyenCockpitApiServlet extends HttpServlet
 	{
 		if (code.status() >= 500)
 		{
-			LOG.warn("Cockpit request {} {} refused with {}, correlationId {}.", request.getMethod(), path, code,
+			LOG.warn("Cockpit request {} {} refused with {}, correlationId {}.", request.getMethod(), loggable(path), code,
 					correlationId);
 		}
 		else
 		{
-			LOG.info("Cockpit request {} {} refused with {}, correlationId {}.", request.getMethod(), path, code,
+			LOG.info("Cockpit request {} {} refused with {}, correlationId {}.", request.getMethod(), loggable(path), code,
 					correlationId);
 		}
 		send(response, code.status(), new ApiError(code.name(), message, field, details, correlationId));
+	}
+
+	/** The path with CR, LF and other control characters replaced, so a crafted path cannot forge log lines. */
+	private static String loggable(final String path)
+	{
+		final StringBuilder out = new StringBuilder(path.length());
+		for (int i = 0; i < path.length(); i++)
+		{
+			final char c = path.charAt(i);
+			out.append(Character.isISOControl(c) ? '_' : c);
+		}
+		return out.toString();
 	}
 
 	/**

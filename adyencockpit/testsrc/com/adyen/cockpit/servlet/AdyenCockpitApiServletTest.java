@@ -544,6 +544,53 @@ public class AdyenCockpitApiServletTest
 	}
 
 	@Test
+	public void writeRouteThatIgnoresTheBodyStillGets413ForAnOversizedBody() throws IOException
+	{
+		signIn(ADMIN);
+		final TestRoute route = new TestRoute(CockpitRoute.Method.POST, "/ignore", ADMIN, true, false,
+				r -> CockpitResponse.ok(Map.of()));
+		final MockHttpServletRequest withLength = post("/ignore", "{}");
+		withLength.setContent(new byte[CockpitRequest.MAX_BODY_BYTES + 1]);
+		error(call(servlet(List.of(route)), withLength), 413, "PAYLOAD_TOO_LARGE");
+
+		final MockHttpServletRequest noLength = new MockHttpServletRequest("POST", "/x")
+		{
+			@Override
+			public long getContentLengthLong()
+			{
+				return -1;
+			}
+		};
+		noLength.setPathInfo("/ignore");
+		noLength.setContentType("application/json");
+		noLength.setContent(new byte[CockpitRequest.MAX_BODY_BYTES + 10]);
+		error(call(servlet(List.of(route)), noLength), 413, "PAYLOAD_TOO_LARGE");
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void dangerousRouteWithAnOversizedBodyAnswers413NotAConfirmationCode() throws IOException
+	{
+		signIn(ADMIN);
+		final TestRoute route = dangerousRoute();
+		final MockHttpServletRequest request = post("/danger", "{}");
+		request.setContent(new byte[CockpitRequest.MAX_BODY_BYTES + 1]);
+		final JsonNode body = error(call(servlet(List.of(route)), request), 413, "PAYLOAD_TOO_LARGE");
+		assertEquals("body", body.get("field").asText());
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void readRouteDoesNotReadTheBody() throws IOException
+	{
+		signIn(ADMIN);
+		final TestRoute route = readRoute("/r", ADMIN);
+		final MockHttpServletRequest request = get("/r");
+		request.setContent(new byte[CockpitRequest.MAX_BODY_BYTES + 1]);
+		assertEquals(200, call(servlet(List.of(route)), request).getStatus());
+	}
+
+	@Test
 	public void bodyAtTheLimitIsAccepted() throws IOException
 	{
 		signIn(ADMIN);

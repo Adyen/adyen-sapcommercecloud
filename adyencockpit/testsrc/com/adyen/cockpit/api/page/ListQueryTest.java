@@ -51,6 +51,31 @@ public class ListQueryTest
 		return ListQuery.from(request(nameValues), SORTABLE, FILTERS);
 	}
 
+	@Test
+	public void reservedNameInFilterFieldsIsAProgrammingError()
+	{
+		for (final String reserved : List.of("pageNumber", "pageSize", "next", "sort"))
+		{
+			assertThrows(IllegalArgumentException.class,
+					() -> ListQuery.from(request(), SORTABLE, Set.of("status", reserved)));
+			assertThrows(IllegalArgumentException.class,
+					() -> ListQuery.from(request(), Set.of("name", reserved), FILTERS));
+		}
+	}
+
+	@Test
+	public void nullFieldSetsAndNullRecordComponentsAreRefused()
+	{
+		assertThrows(NullPointerException.class, () -> ListQuery.from(request(), null, FILTERS));
+		assertThrows(NullPointerException.class, () -> ListQuery.from(request(), SORTABLE, null));
+		final PageRequest page = PageRequest.from(request());
+		assertThrows(NullPointerException.class, () -> new ListQuery(page, null, Map.of()));
+		assertThrows(NullPointerException.class, () -> new ListQuery(page, List.of(), null));
+		final Map<String, List<String>> nullValue = new LinkedHashMap<>();
+		nullValue.put("status", null);
+		assertThrows(NullPointerException.class, () -> new ListQuery(page, List.of(), nullValue));
+	}
+
 	private static CockpitApiException refused(final String submitted, final Object... nameValues)
 	{
 		final CockpitApiException e = assertThrows(CockpitApiException.class, () -> parse(nameValues));

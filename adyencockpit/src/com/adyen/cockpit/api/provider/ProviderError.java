@@ -15,7 +15,20 @@ import com.adyen.cockpit.api.ErrorCode;
  */
 public record ProviderError(ErrorCode code, Provider provider, Integer status, String retryAfter)
 {
-	private static final String MESSAGE_PREFIX = "The payment provider call failed: ";
+	private static String defaultMessage(final ErrorCode code)
+	{
+		return switch (code)
+		{
+			case PROVIDER_TIMEOUT -> "The payment provider did not answer in time.";
+			case PROVIDER_RATE_LIMITED -> "The payment provider is busy. Try again later.";
+			case PROVIDER_UNREACHABLE -> "The payment provider could not be reached.";
+			case PROVIDER_MISCONFIGURED -> "The payment provider endpoint is not configured correctly.";
+			case PROVIDER_UNAUTHORISED, PROVIDER_FORBIDDEN -> "The payment provider refused the stored credentials.";
+			case PROVIDER_NOT_FOUND -> "The payment provider does not know this object.";
+			case PROVIDER_VALIDATION -> "The payment provider refused the request content.";
+			default -> "The payment provider refused the request.";
+		};
+	}
 
 	/** The API exception for this failure; {@code message} is shown to a merchant and must be free of provider text. */
 	public CockpitApiException toException(final String message)
@@ -30,6 +43,6 @@ public record ProviderError(ErrorCode code, Provider provider, Integer status, S
 		{
 			details.put("retryAfter", retryAfter);
 		}
-		return new CockpitApiException(code, message == null ? MESSAGE_PREFIX + code.name() : message, null, details);
+		return new CockpitApiException(code, message == null ? defaultMessage(code) : message, null, details);
 	}
 }

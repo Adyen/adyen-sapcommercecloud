@@ -108,6 +108,23 @@ public class CockpitRequest
 		return tree;
 	}
 
+	/**
+	 * Reads and caches the body so the size limit is enforced even when the handler never reads it.
+	 *
+	 * @throws CockpitApiException PAYLOAD_TOO_LARGE (field "body") when the body exceeds {@link #MAX_BODY_BYTES}
+	 */
+	public void checkBodySize()
+	{
+		try
+		{
+			rawBody();
+		}
+		catch (final IOException e)
+		{
+			// An unreadable body is the handler's concern; only the size limit is enforced here.
+		}
+	}
+
 	private synchronized byte[] rawBody() throws IOException
 	{
 		if (oversized)

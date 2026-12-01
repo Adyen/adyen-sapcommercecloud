@@ -32,6 +32,9 @@ export interface PageQuery {
   filters?: Record<string, string[]>;
 }
 
+/** Names the backend reserves for paging and sort; a filter of this name would overwrite them. */
+const RESERVED_PARAMS = ['pageNumber', 'pageSize', 'next', 'sort'];
+
 /**
  * Query parameters for a list route: only the fields that are set, `next` passed back unchanged. A repeated
  * parameter (sort keys, several filter values) becomes an array; empty arrays and blank values are skipped.
@@ -47,11 +50,14 @@ export function pageParams(query: PageQuery): Record<string, string | string[]> 
   if (query.next) {
     params['next'] = query.next;
   }
-  const sort = (query.sort ?? []).filter((s) => s.field.trim()).map((s) => `${s.field},${s.direction}`);
+  const sort = (query.sort ?? []).filter((s) => s.field.trim()).map((s) => `${s.field.trim()},${s.direction}`);
   if (sort.length > 0) {
     params['sort'] = sort;
   }
   for (const [name, values] of Object.entries(query.filters ?? {})) {
+    if (RESERVED_PARAMS.includes(name)) {
+      continue;
+    }
     const kept = values.map((v) => v.trim()).filter((v) => v);
     if (kept.length > 0) {
       params[name] = kept;

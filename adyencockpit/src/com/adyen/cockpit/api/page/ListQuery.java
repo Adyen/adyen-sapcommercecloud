@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -48,18 +49,39 @@ public record ListQuery(PageRequest page, List<Sort> sort, Map<String, List<Stri
 
 	public ListQuery
 	{
-		sort = sort == null ? List.of() : List.copyOf(sort);
+		Objects.requireNonNull(page, "page");
+		Objects.requireNonNull(sort, "sort");
+		Objects.requireNonNull(filters, "filters");
+		sort = List.copyOf(sort);
 		final Map<String, List<String>> copy = new LinkedHashMap<>();
-		if (filters != null)
+		filters.forEach((k, v) ->
 		{
-			filters.forEach((k, v) -> copy.put(k, List.copyOf(v)));
-		}
+			Objects.requireNonNull(k, "filter name");
+			Objects.requireNonNull(v, "filter values");
+			copy.put(k, List.copyOf(v));
+		});
 		filters = Collections.unmodifiableMap(copy);
 	}
 
 	public static ListQuery from(final CockpitRequest request, final Set<String> sortableFields,
 			final Set<String> filterFields)
 	{
+		Objects.requireNonNull(sortableFields, "sortableFields");
+		Objects.requireNonNull(filterFields, "filterFields");
+		for (final String name : filterFields)
+		{
+			if (RESERVED.contains(name))
+			{
+				throw new IllegalArgumentException("filterFields contains a reserved name: " + name);
+			}
+		}
+		for (final String name : sortableFields)
+		{
+			if (RESERVED.contains(name))
+			{
+				throw new IllegalArgumentException("sortableFields contains a reserved name: " + name);
+			}
+		}
 		final PageRequest page = PageRequest.from(request);
 		final List<Sort> sort = parseSort(request.params(SORT), sortableFields);
 
