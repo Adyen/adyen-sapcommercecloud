@@ -30,19 +30,12 @@ function assertFilterKey(key: string): void {
 /**
  * HTTP query parameters for a list route. `sort` becomes a repeated parameter with `<field>,asc|desc`
  * values in order; each filter value is a repeated plain parameter. Accepted by HttpClient as `params`.
+ * The encoding is AD-981's `pageParams`; this only refuses a reserved filter key loudly instead of
+ * letting `pageParams` drop it.
  */
 export function listParams(query: ListQuery): Record<string, string | string[]> {
-  const params: Record<string, string | string[]> = { ...pageParams(query) };
-  if (query.sort?.length) {
-    params['sort'] = query.sort.map((order) => `${order.field},${order.direction}`);
-  }
-  for (const [key, values] of Object.entries(query.filters ?? {})) {
-    assertFilterKey(key);
-    if (values.length > 0) {
-      params[key] = [...values];
-    }
-  }
-  return params;
+  Object.keys(query.filters ?? {}).forEach(assertFilterKey);
+  return pageParams(query);
 }
 
 /** The query with a new sort or filter state: back to page 1, no cursor, page size kept. */

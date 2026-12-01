@@ -27,6 +27,16 @@ describe('listParams', () => {
     expect('eventCode' in params).toBe(false);
   });
 
+  it('encodes like pageParams: trims sort fields and filter values, drops blank ones', () => {
+    const params = listParams({
+      sort: [{ field: ' status ', direction: 'asc' }, { field: '  ', direction: 'desc' }],
+      filters: { status: [' failed ', '   '], eventCode: ['  '] },
+    });
+    expect(params['sort']).toEqual(['status,asc']);
+    expect(params['status']).toEqual(['failed']);
+    expect('eventCode' in params).toBe(false);
+  });
+
   it('rejects filter keys that collide with paging or sorting', () => {
     for (const key of ['pageNumber', 'pageSize', 'next', 'sort']) {
       expect(() => listParams({ filters: { [key]: ['x'] } })).toThrowError(/reserved/);

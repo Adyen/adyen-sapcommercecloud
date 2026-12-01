@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { BOverlayStack } from './overlay-stack.service';
 import { BToastService } from './toast.service';
 
 describe('BToastService and b-toast', () => {
@@ -51,6 +52,49 @@ describe('BToastService and b-toast', () => {
     expect(service.toasts().map((t) => t.message)).toEqual(['Broken']);
     vi.advanceTimersByTime(600000);
     expect(service.toasts().length).toBe(1);
+  });
+
+  it('never auto-dismisses a toast with an action, whatever durationMs says', () => {
+    service.show({ message: 'Deleted', variant: 'info', actionLabel: 'Undo', action: vi.fn() });
+    service.show({ message: 'Deleted', variant: 'success', actionLabel: 'Undo', action: vi.fn(), durationMs: 1000 });
+    vi.advanceTimersByTime(600000);
+    expect(service.toasts().length).toBe(2);
+  });
+
+  it('lets the drawn action button decide: a label alone stays, an action without a label does not', () => {
+    service.show({ message: 'Label only', variant: 'info', actionLabel: 'Undo' });
+    service.show({ message: 'Action only', variant: 'info', action: vi.fn() });
+    vi.advanceTimersByTime(6000);
+    expect(service.toasts().map((t) => t.message)).toEqual(['Label only']);
+  });
+
+  it('inside an open dialog, hands focus to the dialog before the focused toast goes', async () => {
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    dialog.innerHTML = '<button id="in-dialog" type="button">In the dialog</button>';
+    document.body.appendChild(dialog);
+    const overlays = TestBed.inject(BOverlayStack);
+    overlays.register(dialog);
+    service.show({ message: 'Deleted', variant: 'info', actionLabel: 'Undo', action: vi.fn() });
+    service.show({ message: 'Broken', variant: 'error' });
+    await flush();
+    expect(dialog.querySelector('b-toast-region')).not.toBeNull();
+
+    const undo = dialog.querySelector('.b-toast__action') as HTMLButtonElement;
+    undo.focus();
+    undo.click();
+    expect(document.activeElement).toBe(dialog.querySelector('#in-dialog'));
+    await flush();
+    expect(dialog.querySelectorAll('b-toast').length).toBe(1);
+
+    const dismiss = dialog.querySelector('.b-toast__dismiss') as HTMLButtonElement;
+    dismiss.focus();
+    dismiss.click();
+    expect(document.activeElement).toBe(dialog.querySelector('#in-dialog'));
+    expect(service.toasts().length).toBe(0);
+
+    overlays.unregister(dialog);
+    dialog.remove();
   });
 
   it('honours durationMs', () => {
@@ -139,6 +183,17 @@ describe('BToastService eviction', () => {
     // A new routine toast is still shown when every older one is an error.
     service.show({ message: 's1', variant: 'success' });
     expect(messages()).toEqual(['e3', 'e4', 's1']);
+    document.querySelectorAll('b-toast-region').forEach((region) => region.remove());
+  });
+
+  it('keeps a toast with an action over routine ones, like an error', () => {
+    const service = TestBed.inject(BToastService);
+    const messages = () => service.toasts().map((toast) => toast.message);
+    service.show({ message: 'undo', variant: 'info', actionLabel: 'Undo', action: () => undefined });
+    service.show({ message: 'i1', variant: 'info' });
+    service.show({ message: 'i2', variant: 'info' });
+    service.show({ message: 'i3', variant: 'info' });
+    expect(messages()).toEqual(['undo', 'i2', 'i3']);
     document.querySelectorAll('b-toast-region').forEach((region) => region.remove());
   });
 });

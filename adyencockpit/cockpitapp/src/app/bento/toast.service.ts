@@ -7,6 +7,15 @@ import { BToastRegion } from './toast-region.component';
 export const TOAST_DEFAULT_DURATION_MS = 6000;
 export const TOAST_MAX_VISIBLE = 3;
 
+/**
+ * Errors and toasts with an action wait for the user. A keyboard user reaches the toast region only
+ * after every other stop on the page, which takes longer than any timeout (WCAG 2.2.1).
+ */
+function staysOpen(toast: BToastItem): boolean {
+  // The action button is drawn when there is a label (toast.component.ts), so the label decides.
+  return toast.variant === 'error' || !!toast.actionLabel;
+}
+
 interface Timer {
   handle: ReturnType<typeof setTimeout> | null;
   remainingMs: number;
@@ -38,17 +47,17 @@ export class BToastService {
       action: options.action,
     };
     const kept = [...this.items(), item];
-    // Over the limit: the oldest toast that is not an error goes first, so a failure the user has not
-    // acknowledged is not pushed out by routine ones. The new toast itself is never the one dropped:
-    // when every older toast is an error, the oldest error goes.
+    // Over the limit: the oldest toast that would close by itself goes first, so a failure or an action
+    // the user has not dealt with is not pushed out by routine ones. The new toast itself is never the
+    // one dropped: when every older toast stays, the oldest of them goes.
     while (kept.length > TOAST_MAX_VISIBLE) {
-      const index = kept.slice(0, -1).findIndex((toast) => toast.variant !== 'error');
+      const index = kept.slice(0, -1).findIndex((toast) => !staysOpen(toast));
       const [dropped] = kept.splice(index === -1 ? 0 : index, 1);
       this.clearTimer(dropped.id);
     }
     this.items.set(kept);
 
-    if (options.variant !== 'error') {
+    if (!staysOpen(item)) {
       const remainingMs = options.durationMs ?? TOAST_DEFAULT_DURATION_MS;
       this.timers.set(id, { handle: null, remainingMs, startedAt: 0 });
       this.resume(id);

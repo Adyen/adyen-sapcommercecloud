@@ -12,13 +12,15 @@ import {
 
 import { BButton } from './button.component';
 import { uniqueId } from './form-control';
+import { wrapTabFocus } from './dialog-focus';
 import { BOverlayStack } from './overlay-stack.service';
 
 export type BDrawerWidth = 'medium' | 'large';
 
 /**
  * A details drawer that slides in from the right. Like b-modal it is built on the native dialog
- * element, so the focus trap, Escape and the top layer come from the browser. Actions go in an
+ * element, so Escape and the top layer come from the browser; Tab is kept inside by wrapTabFocus,
+ * because the browser's own trap lets focus out of the Backoffice iframe. Actions go in an
  * element marked [bDrawerActions]. Focus goes back to the element that had it before opening.
  */
 @Component({
@@ -33,6 +35,7 @@ export type BDrawerWidth = 'medium' | 'large';
             (close)="onClosed()"
             (cancel)="onCancel($event)"
             (keydown.escape)="onEscape($event)"
+            (keydown)="onKeydown($event)"
             (click)="onDialogClick($event)">
       <div class="b-drawer__page">
         <div class="b-drawer__header">
@@ -98,6 +101,11 @@ export class BDrawer {
     if (!this.dismissible()) {
       event.preventDefault();
     }
+  }
+
+  /** Tab stays inside the dialog, also when the cockpit runs in the Backoffice iframe. */
+  protected onKeydown(event: KeyboardEvent): void {
+    wrapTabFocus(this.dialog().nativeElement, event);
   }
 
   /** Only this dialog's own Escape counts: one pressed inside a nested dialog must not close this one too. */

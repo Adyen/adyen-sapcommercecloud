@@ -12,11 +12,13 @@ import {
 
 import { BButton } from './button.component';
 import { uniqueId } from './form-control';
+import { wrapTabFocus } from './dialog-focus';
 import { BOverlayStack } from './overlay-stack.service';
 
 /**
- * Built on the native dialog element, so focus trapping, Escape and the top layer come from the
- * browser rather than from code here. Actions go in an element marked [bModalActions]; a tag beside the title goes in one marked [bModalBadge].
+ * Built on the native dialog element, so Escape and the top layer come from the browser rather than
+ * from code here. Tab is kept inside by wrapTabFocus: the browser's own trap lets focus leave for the
+ * Backoffice page when the cockpit runs in its iframe. Actions go in an element marked [bModalActions]; a tag beside the title goes in one marked [bModalBadge].
  */
 @Component({
   selector: 'b-modal',
@@ -29,6 +31,7 @@ import { BOverlayStack } from './overlay-stack.service';
             (close)="onClosed()"
             (cancel)="onCancel($event)"
             (keydown.escape)="onEscape($event)"
+            (keydown)="onKeydown($event)"
             (click)="onDialogClick($event)">
       <div class="b-modal__page">
         <div class="b-modal__header">
@@ -81,6 +84,11 @@ export class BModal {
     if (!this.dismissible()) {
       event.preventDefault();
     }
+  }
+
+  /** Tab stays inside the dialog, also when the cockpit runs in the Backoffice iframe. */
+  protected onKeydown(event: KeyboardEvent): void {
+    wrapTabFocus(this.dialog().nativeElement, event);
   }
 
   /** Only this dialog's own Escape counts: one pressed inside a nested dialog must not close this one too. */

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output } from '@angular/core';
 
 import { BButton } from './button.component';
+import { tabStopsIn } from './dialog-focus';
 import { BIcon } from './icon.component';
 
 export type BToastVariant = 'success' | 'error' | 'warning' | 'info';
@@ -8,7 +9,10 @@ export type BToastVariant = 'success' | 'error' | 'warning' | 'info';
 export interface BToastOptions {
   message: string;
   variant: BToastVariant;
-  /** Auto-dismiss delay; default 6000 ms. Errors are never dismissed automatically. */
+  /**
+   * Auto-dismiss delay; default 6000 ms. Errors and toasts with an action are never dismissed
+   * automatically, so a keyboard user has time to reach them (WCAG 2.2.1), and this is ignored for them.
+   */
   durationMs?: number;
   actionLabel?: string;
   action?: () => void;
@@ -54,7 +58,7 @@ const ICONS: Record<BToastVariant, string> = {
               (click)="onAction()">{{ toast().actionLabel }}</button>
     }
     <button bButton type="button" variant="tertiary" [iconOnly]="true" [condensed]="true" icon="close"
-            class="b-toast__dismiss" [attr.aria-label]="dismissLabel()" (click)="dismissed.emit()"></button>
+            class="b-toast__dismiss" [attr.aria-label]="dismissLabel()" (click)="onDismiss()"></button>
   `,
 })
 export class BToast {
@@ -68,9 +72,33 @@ export class BToast {
   protected readonly icon = computed(() => ICONS[this.toast().variant]);
   protected readonly hostClass = computed(() => `b-toast b-toast--${this.toast().variant}`);
 
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+
   protected onAction(): void {
     this.toast().action?.();
+    this.handOffFocus();
     this.dismissed.emit();
+  }
+
+  protected onDismiss(): void {
+    this.handOffFocus();
+    this.dismissed.emit();
+  }
+
+  /**
+   * Inside an open dialog the toast region is the dialog's last content. Removing the focused toast
+   * would drop focus to the body, and the next Tab would leave the dialog for the Backoffice page, so
+   * focus moves to the dialog's first stop first. Outside a dialog the browser's own handling stays.
+   */
+  private handOffFocus(): void {
+    const host = this.element.nativeElement;
+    const dialog = host.closest('dialog');
+    if (!dialog || !host.contains(host.ownerDocument.activeElement)) {
+      return;
+    }
+    tabStopsIn(dialog)
+      .find((stop) => !host.contains(stop))
+      ?.focus();
   }
 
   protected onFocusOut(event: FocusEvent): void {
