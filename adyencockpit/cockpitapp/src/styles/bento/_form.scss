@@ -277,3 +277,56 @@
   &--50-50 { grid-template-columns: 1fr 1fr; }
   &--50    { grid-template-columns: minmax(0, 50%); }
 }
+
+// --- settings form -------------------------------------------------------------------------------
+.b-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--b-spacer-070);
+
+  &__fields { display: flex; flex-direction: column; gap: var(--b-spacer-070); }
+
+  &__bar {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--b-spacer-040);
+    padding-top: var(--b-spacer-070);
+    border-top: var(--b-border-width-s) solid var(--b-color-separator-primary);
+  }
+
+  &__reference { margin-top: var(--b-spacer-020); color: var(--b-color-label-secondary); }
+}
+
+// A correlation id: monospace and selectable in one click, so it can be quoted to support.
+.b-reference-id {
+  font-family: var(--b-text-body-font-family-secondary);
+  user-select: all;
+}
+
+// --- secret field --------------------------------------------------------------------------------
+.b-secret-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--b-spacer-030);
+
+  &__name { color: var(--b-color-label-secondary); font-family: var(--b-text-body-font-family-secondary); }
+  &__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b-spacer-040); }
+  &__status--removal { color: var(--b-color-label-critical); }
+  &__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b-spacer-040); }
+  &__editor { display: flex; flex-direction: column; gap: var(--b-spacer-030); }
+  &--disabled .b-secret-field__status { color: var(--b-color-label-disabled); }
+}
+
+// --- multi-line input (reason of a dangerous action) ---------------------------------------------
+.b-input-field--multiline {
+  .b-input-field__input-box { height: auto; align-items: stretch; }
+  .b-input-field__input { resize: vertical; min-height: 72px; margin-block: var(--b-spacer-040); }
+}
+
+// --- dangerous-action confirmation ---------------------------------------------------------------
+.b-confirm-action {
+  &__consequences { margin: 0; padding-left: var(--b-spacer-070); }
+  &__body { display: flex; flex-direction: column; gap: var(--b-spacer-060); }
+  &__live-tag { margin-left: var(--b-spacer-040); }
+  &__retype-name { font-family: var(--b-text-body-font-family-secondary); user-select: all; }
+}
