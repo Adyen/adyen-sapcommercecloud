@@ -2,6 +2,7 @@ package com.adyen.cockpit.servlet;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -9,6 +10,7 @@ import java.util.UUID;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.helpers.MessageFormatter;
 import org.springframework.context.ApplicationContext;
 import org.springframework.web.context.support.WebApplicationContextUtils;
 
@@ -44,7 +46,7 @@ public class AdyenCockpitApiServlet extends HttpServlet
 	private static final Logger LOG = LoggerFactory.getLogger(AdyenCockpitApiServlet.class);
 
 	static final String CORRELATION_HEADER = "X-Correlation-Id";
-	private static final String ADMIN_DENIED = "Connecting a store to Adyen requires a Backoffice administrator.";
+	private static final String DEFAULT_MESSAGE = "The request could not be completed.";
 
 	@Override
 	protected void service(final HttpServletRequest request, final HttpServletResponse response) throws IOException
@@ -64,9 +66,8 @@ public class AdyenCockpitApiServlet extends HttpServlet
 			final CockpitRoute route = match.get().route();
 			if (!access().hasPermission(route.permission()))
 			{
-				final String message = CockpitAccess.ADMIN_AUTHORITY.equals(route.permission()) ? ADMIN_DENIED
-						: "You do not have permission to do this.";
-				fail(request, response, path, correlationId, ErrorCode.PERMISSION_DENIED, message, null, null);
+				fail(request, response, path, correlationId, ErrorCode.PERMISSION_DENIED, route.permissionDeniedMessage(),
+						null, null);
 				return;
 			}
 			if (route.write() && !isTrustedWrite(request))
@@ -124,35 +125,48 @@ public class AdyenCockpitApiServlet extends HttpServlet
 		}
 	}
 
-	private void internalError(final HttpServletRequest request, final HttpServletResponse response, final String path,
+	protected void internalError(final HttpServletRequest request, final HttpServletResponse response, final String path,
 			final String correlationId, final Exception e) throws IOException
 	{
 		// The exception type only: a message here could carry a submitted key or Adyen's reply.
-		LOG.error("Cockpit request {} {} failed with {} ({}), correlationId {}.", request.getMethod(), loggable(path),
-				ErrorCode.INTERNAL_ERROR, e.getClass().getSimpleName(), correlationId);
+		logInternalError(MessageFormatter.arrayFormat("Cockpit request {} {} failed with {} ({}), correlationId {}.",
+				new Object[] { request.getMethod(), loggable(path), ErrorCode.INTERNAL_ERROR,
+						e.getClass().getSimpleName(), correlationId }).getMessage());
 		send(response, ErrorCode.INTERNAL_ERROR.status(), new ApiError(ErrorCode.INTERNAL_ERROR.name(),
-				"The request could not be completed.", null, null, correlationId));
+				DEFAULT_MESSAGE, null, null, correlationId));
 	}
 
-	private void fail(final HttpServletRequest request, final HttpServletResponse response, final String path,
+	protected void fail(final HttpServletRequest request, final HttpServletResponse response, final String path,
 			final String correlationId, final ErrorCode code, final String message, final String field,
 			final Map<String, Object> details) throws IOException
 	{
+		logRefusal(code, MessageFormatter.arrayFormat("Cockpit request {} {} refused with {}, correlationId {}.",
+				new Object[] { request.getMethod(), loggable(path), code, correlationId }).getMessage());
+		send(response, code.status(), new ApiError(code.name(), StringUtils.defaultIfBlank(message, DEFAULT_MESSAGE),
+				field, details, correlationId));
+	}
+
+	/** Writes the finished log line of a refusal: WARN for a server-side code, INFO otherwise. A test can capture it. */
+	protected void logRefusal(final ErrorCode code, final String line)
+	{
 		if (code.status() >= 500)
 		{
-			LOG.warn("Cockpit request {} {} refused with {}, correlationId {}.", request.getMethod(), loggable(path), code,
-					correlationId);
+			LOG.warn("{}", line);
 		}
 		else
 		{
-			LOG.info("Cockpit request {} {} refused with {}, correlationId {}.", request.getMethod(), loggable(path), code,
-					correlationId);
+			LOG.info("{}", line);
 		}
-		send(response, code.status(), new ApiError(code.name(), message, field, details, correlationId));
+	}
+
+	/** Writes the finished log line of an unexpected failure at ERROR. A test can capture it. */
+	protected void logInternalError(final String line)
+	{
+		LOG.error("{}", line);
 	}
 
 	/** The path with CR, LF and other control characters replaced, so a crafted path cannot forge log lines. */
-	private static String loggable(final String path)
+	protected String loggable(final String path)
 	{
 		final StringBuilder out = new StringBuilder(path.length());
 		for (int i = 0; i < path.length(); i++)
@@ -188,9 +202,9 @@ public class AdyenCockpitApiServlet extends HttpServlet
 	 * and, where the browser says where the request came from, it must say the same origin. The Origin
 	 * header is not compared with the Host header because a reverse proxy may rewrite the latter.
 	 */
-	private static boolean isTrustedWrite(final HttpServletRequest request)
+	protected boolean isTrustedWrite(final HttpServletRequest request)
 	{
-		final String contentType = StringUtils.defaultString(request.getContentType()).toLowerCase();
+		final String contentType = StringUtils.defaultString(request.getContentType()).toLowerCase(Locale.ROOT);
 		if (!contentType.startsWith("application/json"))
 		{
 			return false;
@@ -199,12 +213,12 @@ public class AdyenCockpitApiServlet extends HttpServlet
 		return fetchSite == null || "same-origin".equals(fetchSite);
 	}
 
-	private static void send(final HttpServletResponse response, final int status, final Object body) throws IOException
+	protected void send(final HttpServletResponse response, final int status, final Object body) throws IOException
 	{
 		write(response, status, CockpitJson.mapper().writeValueAsBytes(body));
 	}
 
-	private static void write(final HttpServletResponse response, final int status, final byte[] bytes) throws IOException
+	protected void write(final HttpServletResponse response, final int status, final byte[] bytes) throws IOException
 	{
 		response.setStatus(status);
 		response.setContentType("application/json");

@@ -24,6 +24,12 @@ public abstract class AbstractSetupRoute extends AbstractCockpitRoute
 		super(method, path, CockpitAccess.ADMIN_AUTHORITY, write, auditAction);
 	}
 
+	@Override
+	public String permissionDeniedMessage()
+	{
+		return "Connecting a store to Adyen requires a Backoffice administrator.";
+	}
+
 	protected CockpitSetupService setup()
 	{
 		return setupService;

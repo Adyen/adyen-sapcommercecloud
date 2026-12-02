@@ -42,7 +42,8 @@ public class ManagementApiClient
 	/** Overrides the environment a store's test mode selects. Unset in normal use. */
 	static final String ENDPOINT_OVERRIDE_PROPERTY = "adyencockpit.management.api.endpoint";
 
-	private static final ProviderErrorClassifier CLASSIFIER = new ProviderErrorClassifier();
+	/** Used where no instance is at hand (the static fake-failure builder of {@link Response}). */
+	private static final ProviderErrorClassifier DEFAULT_CLASSIFIER = new ProviderErrorClassifier();
 
 	private static final String X_API_KEY = "X-API-Key";
 	private static final int CONNECT_TIMEOUT_MS = 10_000;
@@ -96,12 +97,13 @@ public class ManagementApiClient
 				case MISCONFIGURED -> new ProviderError(ErrorCode.PROVIDER_MISCONFIGURED, Provider.ADYEN, null, null);
 				case REJECTED -> httpStatus == null
 						? new ProviderError(ErrorCode.PROVIDER_REJECTED, Provider.ADYEN, null, null)
-						: CLASSIFIER.classify(Provider.ADYEN, httpStatus, null, null);
+						: DEFAULT_CLASSIFIER.classify(Provider.ADYEN, httpStatus, null, null);
 			};
 		}
 	}
 
 	private ConfigurationService configurationService;
+	private ProviderErrorClassifier classifier = new ProviderErrorClassifier();
 	private final RestTemplate restTemplate;
 
 	public ManagementApiClient()
@@ -166,14 +168,14 @@ public class ManagementApiClient
 		{
 			final HttpStatusCode status = e.getStatusCode();
 			LOG.info("Adyen answered {} to {} {}.", status.value(), method, pathOf(url));
-			final ProviderError error = CLASSIFIER.classify(Provider.ADYEN, status.value(), e.getResponseHeaders(),
+			final ProviderError error = getClassifier().classify(Provider.ADYEN, status.value(), e.getResponseHeaders(),
 					e.getResponseBodyAsString());
 			return new Response(Map.of(), failureOf(status.value()), status.value(), error);
 		}
 		catch (final ResourceAccessException e)
 		{
 			LOG.warn("Adyen could not be reached for {} {} ({}).", method, pathOf(url), e.getClass().getSimpleName());
-			final ProviderError error = CLASSIFIER.classifyTransport(Provider.ADYEN, e);
+			final ProviderError error = getClassifier().classifyTransport(Provider.ADYEN, e);
 			// Keep failure and error consistent: a timeout stays UNREACHABLE for the page, a bad URL is MISCONFIGURED.
 			return new Response(Map.of(), error.code() == ErrorCode.PROVIDER_MISCONFIGURED ? Failure.MISCONFIGURED
 					: Failure.UNREACHABLE, 0, error);
@@ -181,7 +183,7 @@ public class ManagementApiClient
 		catch (final IllegalArgumentException e)
 		{
 			LOG.error("The Management API endpoint is not a usable absolute URL.");
-			return new Response(Map.of(), Failure.MISCONFIGURED, 0, CLASSIFIER.classifyTransport(Provider.ADYEN, e));
+			return new Response(Map.of(), Failure.MISCONFIGURED, 0, getClassifier().classifyTransport(Provider.ADYEN, e));
 		}
 		catch (final RestClientException e)
 		{
@@ -190,7 +192,7 @@ public class ManagementApiClient
 		}
 	}
 
-	private static Failure failureOf(final int status)
+	protected Failure failureOf(final int status)
 	{
 		return switch (status)
 		{
@@ -200,10 +202,20 @@ public class ManagementApiClient
 		};
 	}
 
-	private static String pathOf(final String url)
+	protected String pathOf(final String url)
 	{
 		final int versionAt = url.indexOf("/v3");
 		return versionAt < 0 ? url : url.substring(versionAt);
+	}
+
+	protected ProviderErrorClassifier getClassifier()
+	{
+		return classifier;
+	}
+
+	public void setClassifier(final ProviderErrorClassifier classifier)
+	{
+		this.classifier = classifier;
 	}
 
 	public void setConfigurationService(final ConfigurationService configurationService)

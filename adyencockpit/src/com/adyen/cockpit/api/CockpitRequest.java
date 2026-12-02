@@ -125,7 +125,11 @@ public class CockpitRequest
 		}
 	}
 
-	private synchronized byte[] rawBody() throws IOException
+	/**
+	 * Reads and caches the raw body. An override must keep the {@link #MAX_BODY_BYTES} limit (a bounded read
+	 * that throws {@link #tooLarge()}): the size check of every write route relies on it.
+	 */
+	protected synchronized byte[] rawBody() throws IOException
 	{
 		if (oversized)
 		{
@@ -150,7 +154,7 @@ public class CockpitRequest
 		return body;
 	}
 
-	private static CockpitApiException tooLarge()
+	protected CockpitApiException tooLarge()
 	{
 		return new CockpitApiException(ErrorCode.PAYLOAD_TOO_LARGE, "The request is too large.", "body", null);
 	}

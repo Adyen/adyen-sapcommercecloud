@@ -23,7 +23,9 @@ import com.adyen.cockpit.api.ErrorCode;
  * <ul>
  * <li><b>Sort:</b> {@code sort=<field>,asc|desc}, one parameter per key. Repeat it for a secondary sort; the order
  * of appearance is the priority. The direction is required and lower-case. A malformed value, a field the route
- * does not allow, or the same field twice is refused with {@code INVALID_REQUEST} and field {@code sort}.</li>
+ * does not allow, or the same field twice is refused with {@code INVALID_REQUEST}. The {@code field} of the
+ * error is the submitted field name when it looks like an identifier (and the message names it), otherwise
+ * {@code sort}.</li>
  * <li><b>Filters:</b> plain query parameters named after the field; several values by repeating the parameter
  * ({@code status=stuck&status=failed}). Values are trimmed, blank values are dropped, and a filter left with no
  * value is absent.</li>
@@ -32,8 +34,8 @@ import com.adyen.cockpit.api.ErrorCode;
  * {@code field} only when it looks like an identifier, otherwise the field is {@code query}.</li>
  * </ul>
  *
- * <p>The messages are generic and never echo a submitted value: the values are attacker-controlled text that
- * would land in logs and in the error body.</p>
+ * <p>The messages never echo a submitted value: the values are attacker-controlled text that would land in
+ * logs and in the error body. Only a parameter or sort field name that looks like an identifier is echoed.</p>
  *
  * <p>A client changing the sort or a filter restarts at {@code pageNumber=1} and drops {@code next}; the server
  * does not enforce it, because a cursor token of the previous listing is simply meaningless for the new one.</p>
@@ -121,14 +123,26 @@ public record ListQuery(PageRequest page, List<Sort> sort, Map<String, List<Stri
 		for (final String value : raw)
 		{
 			final String[] parts = value == null ? new String[0] : value.split(",", -1);
+			final String name = parts.length == 0 ? "" : parts[0];
+			final boolean safe = SAFE_NAME.matcher(name).matches();
+			final String field = safe ? name : SORT;
 			final Sort.Direction direction = parts.length != 2 ? null : direction(parts[1]);
-			if (direction == null || !sortableFields.contains(parts[0]) || !seen.add(parts[0]))
+			if (!sortableFields.contains(name))
 			{
 				throw new CockpitApiException(ErrorCode.INVALID_REQUEST,
-						"The sort must be a supported field and a direction of asc or desc, with no field repeated.",
-						SORT, null);
+						safe ? "The field " + name + " is not sortable." : "The sort field is not supported.", field, null);
 			}
-			sort.add(new Sort(parts[0], direction));
+			if (direction == null)
+			{
+				throw new CockpitApiException(ErrorCode.INVALID_REQUEST,
+						"The sort must be a field and a direction of asc or desc.", field, null);
+			}
+			if (!seen.add(name))
+			{
+				throw new CockpitApiException(ErrorCode.INVALID_REQUEST,
+						"The sort field " + name + " is repeated.", field, null);
+			}
+			sort.add(new Sort(name, direction));
 		}
 		return sort;
 	}

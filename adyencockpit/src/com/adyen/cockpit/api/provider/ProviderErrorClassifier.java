@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.net.URISyntaxException;
 import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -61,7 +62,9 @@ public class ProviderErrorClassifier
 			{
 				return new ProviderError(ErrorCode.PROVIDER_TIMEOUT, provider, null, null);
 			}
-			if (t instanceof IllegalArgumentException || t instanceof URISyntaxException)
+			// UnresolvedAddressException extends IllegalArgumentException but means an unknown host: no connection.
+			if ((t instanceof IllegalArgumentException && !(t instanceof UnresolvedAddressException))
+					|| t instanceof URISyntaxException)
 			{
 				misconfigured = true;
 			}
@@ -113,17 +116,17 @@ public class ProviderErrorClassifier
 		};
 	}
 
-	private static boolean isChargebeeValidationCode(final String code)
+	protected boolean isChargebeeValidationCode(final String code)
 	{
 		return code != null && CHARGEBEE_VALIDATION_CODES.contains(code);
 	}
 
-	private static String text(final JsonNode node)
+	protected String text(final JsonNode node)
 	{
 		return node.isTextual() ? node.asText() : null;
 	}
 
-	private static JsonNode readTree(final String body)
+	protected JsonNode readTree(final String body)
 	{
 		if (StringUtils.isBlank(body))
 		{
