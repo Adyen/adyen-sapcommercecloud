@@ -16,7 +16,9 @@
             "index": "src/index.html",
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
-            "assets": [],
+            "assets": [
+              { "glob": "LICENSE", "input": "node_modules/@adyen/bento-design-tokens", "output": "licenses/bento-design-tokens" }
+            ],
             "styles": ["src/styles/styles.scss"]
           },
           "configurations": {
@@ -26,9 +28,22 @@
               "budgets": [
                 { "type": "initial", "maximumWarning": "1mb", "maximumError": "2mb" }
               ]
+            },
+            "development": {
+              "optimization": false,
+              "sourceMap": true
             }
           },
           "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "tsconfig.spec.json",
+            "runner": "vitest",
+            "buildTarget": "::development",
+            "setupFiles": ["src/app/core/testing/test-setup.ts"]
+          }
         }
       }
     }

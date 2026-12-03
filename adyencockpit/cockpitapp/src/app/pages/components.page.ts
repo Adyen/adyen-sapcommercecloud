@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import {
@@ -23,6 +23,16 @@ import {
   BTag,
   BToggle,
 } from '../bento';
+import { HasUnsavedChanges } from '../core/unsaved-changes.guard';
+import { ConfirmActionSection } from './gallery/confirm-action.section';
+import { DataGridSection } from './gallery/data-grid.section';
+import { DiffViewSection } from './gallery/diff-view.section';
+import { DrawerSection } from './gallery/drawer.section';
+import { JsonViewerSection } from './gallery/json-viewer.section';
+import { SecretFieldSection } from './gallery/secret-field.section';
+import { SettingsFormSection } from './gallery/settings-form.section';
+import { SkeletonSection } from './gallery/skeleton.section';
+import { ToastSection } from './gallery/toast.section';
 
 interface WebhookRow {
   id: string;
@@ -41,6 +51,8 @@ interface WebhookRow {
     ReactiveFormsModule,
     BAlert, BButton, BCard, BCell, BCheckbox, BCodeSnippet, BDataGrid, BEmptyState, BInputField,
     BModal, BPageHeader, BSelect, BStatus, BStepper, BStructuredList, BTabs, BTag, BToggle,
+    ConfirmActionSection, DataGridSection, DiffViewSection, DrawerSection, JsonViewerSection, SecretFieldSection,
+    SettingsFormSection, SkeletonSection, ToastSection,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'b-page', style: 'display: block;' },
@@ -176,6 +188,8 @@ interface WebhookRow {
       </div>
     </section>
 
+    <adyen-data-grid-section />
+
     <section class="b-section">
       <h2 class="b-typography b-typography--title-m">Tabs</h2>
       <b-tabs [tabs]="tabs" [(active)]="activeTab" label="Webhook sections">
@@ -210,6 +224,15 @@ interface WebhookRow {
       <b-code-snippet language="JSON" [code]="sampleJson" />
     </section>
 
+    <adyen-drawer-section />
+    <adyen-toast-section />
+    <adyen-skeleton-section />
+    <adyen-diff-view-section />
+    <adyen-json-viewer-section />
+    <adyen-settings-form-section />
+    <adyen-secret-field-section />
+    <adyen-confirm-action-section />
+
     <b-modal title="Create new webhook" size="medium" [(open)]="modalOpen">
       <div class="stack">
         <b-input-field label="Webhook URL" requirement="required" placeholder="https://" type="url" [formControl]="url" />
@@ -222,7 +245,14 @@ interface WebhookRow {
     </b-modal>
   `,
 })
-export class ComponentsPage {
+export class ComponentsPage implements HasUnsavedChanges {
+  private readonly settingsDemo = viewChild(SettingsFormSection);
+
+  /** The route guard asks before leaving with edits in the settings-form demo. */
+  hasUnsavedChanges(): boolean {
+    return this.settingsDemo()?.hasUnsavedChanges() ?? false;
+  }
+
   protected readonly url = new FormControl('', { nonNullable: true, validators: Validators.required });
   protected readonly description = new FormControl('', { nonNullable: true });
   protected readonly broken = new FormControl('ReplyAccount_Wrong', { nonNullable: true });
