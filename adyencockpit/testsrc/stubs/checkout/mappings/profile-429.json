@@ -1,0 +1,25 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v71/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "429"
+      }
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "Content-Type": "application/json",
+      "Retry-After": "2"
+    },
+    "jsonBody": {
+      "status": 429,
+      "errorCode": "000",
+      "message": "Too many requests",
+      "errorType": "validation"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/api/v2/subscriptions/[^/]+"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "subscription": {
+        "id": "stub-subscription",
+        "status": "active",
+        "plan_id": "stub-plan"
+      },
+      "customer": {
+        "id": "stub-customer"
+      }
+    }
+  }
+}

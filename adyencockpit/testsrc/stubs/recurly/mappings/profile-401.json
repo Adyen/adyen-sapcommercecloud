@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/(accounts|subscriptions)/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "401"
+      }
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "error": {
+        "type": "unauthorized",
+        "message": "Stub: invalid API key."
+      }
+    }
+  }
+}

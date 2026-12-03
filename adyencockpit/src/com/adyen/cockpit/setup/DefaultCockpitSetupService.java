@@ -17,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.adyen.cockpit.setup.ManagementApiClient.Environment;
 import com.adyen.cockpit.setup.ManagementApiClient.Failure;
 import com.adyen.cockpit.setup.ManagementApiClient.Response;
 import com.adyen.cockpit.setup.dto.CredentialCheck;
@@ -140,7 +141,7 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			return new CredentialCheck(false, false, null, null, List.of(), "missing");
 		}
 
-		final Response me = managementApiClient.get(store, "/me", key);
+		final Response me = managementApiClient.get(Environment.of(store), "/me", key);
 		if (!me.ok())
 		{
 			return new CredentialCheck(false, false, null, null, List.of(), rejectionOf(me.failure()));
@@ -186,15 +187,14 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	@SuppressWarnings("unchecked")
 	public MerchantAccounts merchantAccounts(final BaseStoreModel store)
 	{
-		final String key = store.getAdyenManagementApiKey();
-		if (StringUtils.isBlank(key))
+		if (StringUtils.isBlank(store.getAdyenManagementApiKey()))
 		{
 			return new MerchantAccounts(List.of(), "no-key");
 		}
 
 		// One page of a hundred. A company with more merchant accounts than that is rare enough that the
 		// list says so rather than paging silently.
-		final Response response = managementApiClient.get(store, "/merchants?pageSize=100", key);
+		final Response response = managementApiClient.get(store, "/merchants?pageSize=100");
 		if (!response.ok())
 		{
 			return new MerchantAccounts(List.of(), rejectionOf(response.failure()));
@@ -293,23 +293,22 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			return new ProvisionReport(false, steps);
 		}
 
-		final String key = store.getAdyenManagementApiKey();
 		final String merchantAccount = store.getAdyenMerchantAccount();
 		final String origin = normaliseOrigin(request.storefrontOrigin());
 		final String base = StringUtils.isBlank(request.notificationBaseUrl()) ? origin
 				: normaliseOrigin(request.notificationBaseUrl());
 		final String notificationUrl = base + notificationPath(siteOf(store, request.site()).getUid());
 
-		if (!createCheckoutCredential(store, merchantAccount, origin, key, steps))
+		if (!createCheckoutCredential(store, merchantAccount, origin, steps))
 		{
 			return new ProvisionReport(false, steps);
 		}
-		final String webhookId = createWebhook(store, merchantAccount, notificationUrl, key, steps);
+		final String webhookId = createWebhook(store, merchantAccount, notificationUrl, steps);
 		if (webhookId == null)
 		{
 			return new ProvisionReport(false, steps);
 		}
-		final boolean hmac = generateHmac(store, merchantAccount, webhookId, key, steps);
+		final boolean hmac = generateHmac(store, merchantAccount, webhookId, steps);
 		return new ProvisionReport(hmac, steps);
 	}
 
@@ -319,13 +318,12 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	 * when that step fails. The allowed origin travels in the same request.
 	 */
 	private boolean createCheckoutCredential(final BaseStoreModel store, final String merchantAccount,
-			final String origin, final String key, final List<ProvisionStep> steps)
+			final String origin, final List<ProvisionStep> steps)
 	{
 		final Response created = managementApiClient.post(store, "/merchants/" + merchantAccount + "/apiCredentials",
 				Map.of("description", "SAP Commerce storefront - " + store.getUid(),
 						"roles", CHECKOUT_ROLES,
-						"allowedOrigins", List.of(origin)),
-				key);
+						"allowedOrigins", List.of(origin)));
 		if (!created.ok())
 		{
 			// Adyen only grants a role the company credential already holds, so that is where to look.
@@ -351,12 +349,12 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	}
 
 	private String createWebhook(final BaseStoreModel store, final String merchantAccount, final String url,
-			final String key, final List<ProvisionStep> steps)
+			final List<ProvisionStep> steps)
 	{
 		final String username = "sapcc-" + store.getUid();
 		final String password = newPassword();
 		final Response created = managementApiClient.post(store, "/merchants/" + merchantAccount + "/webhooks",
-				new WebhookRequest(url, username, password, "SAP Commerce - " + store.getUid()), key);
+				new WebhookRequest(url, username, password, "SAP Commerce - " + store.getUid()));
 		if (!created.ok())
 		{
 			steps.add(new ProvisionStep(STEP_WEBHOOK, false, "Adyen did not create the webhook (" + describe(created) + ")."));
@@ -380,10 +378,10 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	}
 
 	private boolean generateHmac(final BaseStoreModel store, final String merchantAccount, final String webhookId,
-			final String key, final List<ProvisionStep> steps)
+			final List<ProvisionStep> steps)
 	{
 		final Response created = managementApiClient.post(store,
-				"/merchants/" + merchantAccount + "/webhooks/" + webhookId + "/generateHmac", Map.of(), key);
+				"/merchants/" + merchantAccount + "/webhooks/" + webhookId + "/generateHmac", Map.of());
 		final String hmacKey = created.ok() ? (String) created.body().get("hmacKey") : null;
 		if (StringUtils.isBlank(hmacKey))
 		{
@@ -452,6 +450,7 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			case FORBIDDEN -> "forbidden";
 			case UNREACHABLE -> "unreachable";
 			case MISCONFIGURED -> "misconfigured";
+			case NO_KEY -> "no-key";
 			case REJECTED -> "rejected";
 		};
 	}
@@ -464,6 +463,7 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			case FORBIDDEN -> "the Management API key lacks the permission";
 			case UNREACHABLE -> "Adyen could not be reached";
 			case MISCONFIGURED -> "the Management API endpoint is misconfigured";
+			case NO_KEY -> "this store has no Management API key";
 			case REJECTED -> "Adyen answered " + response.status();
 		};
 	}

@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/api/v2/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "401"
+      }
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "message": "Stub unauthorized.",
+      "type": "unauthorized",
+      "api_error_code": "api_authentication_failed",
+      "http_status_code": 401
+    }
+  }
+}

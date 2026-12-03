@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.ExpectedCount.times;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withRawStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -19,7 +21,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.ResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.UnknownHttpStatusCodeException;
 
 import com.adyen.cockpit.api.ErrorCode;
 import com.adyen.cockpit.api.provider.Provider;
@@ -165,6 +169,42 @@ public class ManagementApiClientTest
 		final Response response = new ManagementApiClient(new RestTemplate()).exchange("not-a-url", HttpMethod.GET, null, "key");
 		assertEquals(Failure.MISCONFIGURED, response.failure());
 		assertEquals(ErrorCode.PROVIDER_MISCONFIGURED, response.error().code());
+	}
+
+	/**
+	 * Spring's default handler maps every 4xx/5xx to an {@link org.springframework.web.client.HttpStatusCodeException},
+	 * but a handler can raise {@link UnknownHttpStatusCodeException} (a status outside the known series). The
+	 * real code must survive and, being 5xx, a GET is retried.
+	 */
+	@Test
+	public void unknownHttpStatusCodeKeepsItsStatusAndIsRetriedOnAGet()
+	{
+		template.setErrorHandler(new ResponseErrorHandler()
+		{
+			@Override
+			public boolean hasError(final org.springframework.http.client.ClientHttpResponse response) throws IOException
+			{
+				return true;
+			}
+
+			@Override
+			public void handleError(final java.net.URI url, final HttpMethod method,
+					final org.springframework.http.client.ClientHttpResponse response) throws IOException
+			{
+				throw new UnknownHttpStatusCodeException("unknown", 599, "stub", response.getHeaders(), new byte[0], null);
+			}
+		});
+		server.expect(times(3), requestTo(URL)).andRespond(withRawStatus(599));
+		client.setSleeper(ms ->
+		{
+		});
+
+		final Response response = client.get(ManagementApiClient.Environment.TEST, "/me", "key");
+
+		assertEquals(599, response.status());
+		assertEquals(Integer.valueOf(599), response.error().status());
+		assertEquals(Failure.REJECTED, response.failure());
+		server.verify();
 	}
 
 	@Test

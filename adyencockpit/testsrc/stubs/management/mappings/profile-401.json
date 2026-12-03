@@ -1,0 +1,26 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v3/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "401"
+      }
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "type": "https://docs.adyen.com/errors/unauthorized",
+      "title": "Unauthorized",
+      "status": 401,
+      "detail": "Stub Unauthorized.",
+      "requestId": "STUB-REQUEST-ID",
+      "errorCode": "00_401"
+    }
+  }
+}

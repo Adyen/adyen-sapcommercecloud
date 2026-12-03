@@ -1,0 +1,26 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v3/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "500"
+      }
+    }
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "type": "https://docs.adyen.com/errors/internal-server-error",
+      "title": "Internal Server Error",
+      "status": 500,
+      "detail": "Stub Internal Server Error.",
+      "requestId": "STUB-REQUEST-ID",
+      "errorCode": "00_500"
+    }
+  }
+}

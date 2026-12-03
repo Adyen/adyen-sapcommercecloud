@@ -70,12 +70,20 @@ public class DefaultCockpitSetupServiceTest
 		final Map<String, Response> answers = new HashMap<>();
 		final List<String> calls = new ArrayList<>();
 		final List<Object> bodies = new ArrayList<>();
+		final List<String> urls = new ArrayList<>();
+
+		FakeAdyen()
+		{
+			// The fake answers exchange(); a retried GET would be recorded as a second call.
+			setMaxAttempts(1);
+		}
 
 		@Override
 		protected Response exchange(final String url, final HttpMethod method, final Object body, final String apiKey)
 		{
 			final String call = method.name() + " " + url.substring(url.indexOf("/v3") + 3);
 			calls.add(call);
+			urls.add(url);
 			bodies.add(body);
 			return answers.getOrDefault(call, Response.failed(Failure.REJECTED, 500));
 		}
@@ -107,7 +115,6 @@ public class DefaultCockpitSetupServiceTest
 		when(configurationService.getConfiguration()).thenReturn(configuration);
 
 		adyen = new FakeAdyen();
-		adyen.setConfigurationService(configurationService);
 
 		service = new DefaultCockpitSetupService()
 		{
@@ -221,6 +228,32 @@ public class DefaultCockpitSetupServiceTest
 		assertEquals(ManagementApiClient.LIVE_ENDPOINT, adyen.endpointFor(store));
 	}
 
+	/** The candidate key is checked against the environment the store's mode names, and not read from the store. */
+	@Test
+	public void aCandidateKeyIsValidatedAgainstTheStoresEnvironmentWithoutTheStoresOwnKey()
+	{
+		adyen.answer("GET /me", me(true, ROLES_AS_ADYEN_RETURNS_THEM));
+
+		when(store.getAdyenTestMode()).thenReturn(Boolean.FALSE);
+		service.saveManagementKey(store, "candidate");
+		when(store.getAdyenTestMode()).thenReturn(Boolean.TRUE);
+		service.saveManagementKey(store, "candidate");
+
+		assertEquals(List.of(ManagementApiClient.LIVE_ENDPOINT + "/me", ManagementApiClient.TEST_ENDPOINT + "/me"), adyen.urls);
+		verify(store, never()).getAdyenManagementApiKey();
+	}
+
+	@Test
+	public void aStoreBoundCallWithoutAKeyFailsInsteadOfFallingBack()
+	{
+		when(store.getAdyenManagementApiKey()).thenReturn(null);
+
+		final Response response = new ManagementApiClient().get(store, "/merchants");
+
+		assertEquals(Failure.NO_KEY, response.failure());
+		assertTrue(response.detail().contains("electronics"));
+	}
+
 	@Test
 	public void aStoreWithNoModeIsTreatedAsTest()
 	{
@@ -228,12 +261,21 @@ public class DefaultCockpitSetupServiceTest
 		assertEquals(ManagementApiClient.TEST_ENDPOINT, adyen.endpointFor(store));
 	}
 
+	/**
+	 * No global endpoint override: the client's source never reads configuration, and the property that used
+	 * to carry one is not in project.properties. Fails if either comes back.
+	 */
 	@Test
-	public void anExplicitEndpointOverridesTheStoresMode()
+	public void noGlobalEndpointOverrideIsReadOrDefined() throws Exception
 	{
-		when(store.getAdyenTestMode()).thenReturn(Boolean.FALSE);
-		when(configuration.getString(ManagementApiClient.ENDPOINT_OVERRIDE_PROPERTY)).thenReturn("https://example.test/v3/");
-		assertEquals("https://example.test/v3", adyen.endpointFor(store));
+		final java.nio.file.Path extension = com.adyen.cockpit.stubs.StubServer.extensionDirectory();
+		final String source = java.nio.file.Files.readString(
+				extension.resolve("src/com/adyen/cockpit/setup/ManagementApiClient.java"));
+		final String properties = java.nio.file.Files.readString(extension.resolve("project.properties"));
+
+		assertFalse("The client must not read configuration", source.contains("ConfigurationService")
+				|| source.contains("getConfiguration"));
+		assertFalse("No endpoint override property", properties.contains("management.api.endpoint"));
 	}
 
 	// --- merchant account --------------------------------------------------------------------------------
@@ -448,7 +490,6 @@ public class DefaultCockpitSetupServiceTest
 				return Response.failed(Failure.REJECTED, 500);
 			}
 		};
-		reentrant.setConfigurationService(configurationService);
 		service.setManagementApiClient(reentrant);
 
 		service.provision(store, request);

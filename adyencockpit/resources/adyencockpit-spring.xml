@@ -4,9 +4,7 @@
        xsi:schemaLocation="http://www.springframework.org/schema/beans
            http://www.springframework.org/schema/beans/spring-beans.xsd">
 
-    <bean id="adyencockpitManagementApiClient" class="com.adyen.cockpit.setup.ManagementApiClient">
-        <property name="configurationService" ref="configurationService"/>
-    </bean>
+    <bean id="adyencockpitManagementApiClient" class="com.adyen.cockpit.setup.ManagementApiClient"/>
 
     <bean id="adyencockpitSetupService" class="com.adyen.cockpit.setup.DefaultCockpitSetupService">
         <property name="baseStoreService" ref="baseStoreService"/>

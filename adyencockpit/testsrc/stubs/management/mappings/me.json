@@ -1,0 +1,27 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/v3/me"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "S2-STUB0001",
+      "username": "ws@Company.StubCompany",
+      "companyName": "StubCompany",
+      "active": true,
+      "roles": [
+        "Management API - API credentials read and write",
+        "Management API - Webhooks read and write",
+        "Management API - Accounts read",
+        "Management API - Accounts read and write",
+        "Checkout webservice role"
+      ],
+      "allowedOrigins": []
+    }
+  }
+}
