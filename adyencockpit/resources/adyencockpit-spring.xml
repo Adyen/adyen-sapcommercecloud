@@ -6,11 +6,20 @@
 
     <bean id="adyencockpitManagementApiClient" class="com.adyen.cockpit.setup.ManagementApiClient"/>
 
+    <bean id="adyencockpitLockService" class="com.adyen.cockpit.lock.DefaultCockpitLockService">
+        <property name="modelService" ref="modelService"/>
+        <property name="flexibleSearchService" ref="flexibleSearchService"/>
+        <property name="userService" ref="userService"/>
+        <property name="sessionService" ref="sessionService"/>
+        <property name="configurationService" ref="configurationService"/>
+    </bean>
+
     <bean id="adyencockpitSetupService" class="com.adyen.cockpit.setup.DefaultCockpitSetupService">
         <property name="baseStoreService" ref="baseStoreService"/>
         <property name="modelService" ref="modelService"/>
         <property name="configurationService" ref="configurationService"/>
         <property name="managementApiClient" ref="adyencockpitManagementApiClient"/>
+        <property name="lockService" ref="adyencockpitLockService"/>
     </bean>
 
     <bean id="adyencockpitRouteRegistry" class="com.adyen.cockpit.api.DefaultCockpitRouteRegistry"/>

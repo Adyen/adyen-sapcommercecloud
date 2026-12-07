@@ -1,3 +1,62 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <items xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="items.xsd">
+
+    <itemtypes>
+        <!-- One row per held operation lock. The unique index on lockKey is what makes acquisition
+             race-safe: of several concurrent inserts for the same key, the database lets exactly one
+             commit. Rows are removed on release; an expired row is taken over by the next caller. -->
+        <itemtype code="AdyenCockpitLock" extends="GenericItem" autocreate="true" generate="true">
+            <description>Cluster-wide lock on one cockpit operation for one store</description>
+            <deployment table="adyencockpitlock" typecode="22953"/>
+            <attributes>
+                <attribute qualifier="lockKey" type="java.lang.String">
+                    <description>Unique key of the lock: store uid and operation, joined by a vertical bar</description>
+                    <persistence type="property"/>
+                    <modifiers optional="false" initial="true"/>
+                </attribute>
+                <attribute qualifier="storeUid" type="java.lang.String">
+                    <description>Uid of the base store the lock protects</description>
+                    <persistence type="property"/>
+                    <modifiers optional="false" initial="true"/>
+                </attribute>
+                <attribute qualifier="operation" type="java.lang.String">
+                    <description>Name of the locked operation, for example setup</description>
+                    <persistence type="property"/>
+                    <modifiers optional="false" initial="true"/>
+                </attribute>
+                <attribute qualifier="holderUser" type="java.lang.String">
+                    <description>Uid of the user who took the lock</description>
+                    <persistence type="property"/>
+                    <modifiers optional="false" initial="true"/>
+                </attribute>
+                <attribute qualifier="holderNode" type="java.lang.Integer">
+                    <description>Cluster node id of the server that took the lock</description>
+                    <persistence type="property"/>
+                    <modifiers optional="false" initial="true"/>
+                </attribute>
+                <attribute qualifier="holderToken" type="java.lang.String">
+                    <description>Random value per acquisition; release only removes a row that still carries it</description>
+                    <persistence type="property"/>
+                    <modifiers optional="false" initial="true"/>
+                </attribute>
+                <attribute qualifier="acquiredAt" type="java.util.Date">
+                    <description>When the lock was taken</description>
+                    <persistence type="property"/>
+                    <modifiers optional="false" initial="true"/>
+                </attribute>
+                <attribute qualifier="expiresAt" type="java.util.Date">
+                    <description>After this instant the next caller may take the lock over</description>
+                    <persistence type="property"/>
+                    <modifiers optional="false" initial="true"/>
+                </attribute>
+            </attributes>
+            <indexes>
+                <!-- At most one lock per store and operation. -->
+                <index name="idx_adyenCockpitLock_key" unique="true">
+                    <key attribute="lockKey"/>
+                </index>
+            </indexes>
+        </itemtype>
+    </itemtypes>
+
 </items>

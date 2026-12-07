@@ -9,14 +9,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.adyen.cockpit.lock.CockpitLock;
+import com.adyen.cockpit.lock.CockpitLockService;
+import com.adyen.cockpit.lock.CockpitLockService.Operations;
 import com.adyen.cockpit.setup.ManagementApiClient.Environment;
 import com.adyen.cockpit.setup.ManagementApiClient.Failure;
 import com.adyen.cockpit.setup.ManagementApiClient.Response;
@@ -82,10 +83,12 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	private final SecureRandom random = new SecureRandom();
 
 	/**
-	 * Stores with a run in progress on this node. Two interleaved runs would leave the store holding one
-	 * run's webhook password and the other's HMAC key, and every notification would then be rejected.
+	 * Held, across cluster nodes, while a store's credentials are being changed. Two interleaved runs would
+	 * leave the store holding one run's webhook password and the other's HMAC key, and every notification
+	 * would then be rejected. Provisioning, a key change and a merchant account change share the one
+	 * operation, so none of them can interleave with another.
 	 */
-	private final Set<String> provisioning = ConcurrentHashMap.newKeySet();
+	private CockpitLockService lockService;
 
 	// --- status ----------------------------------------------------------------------------------------
 
@@ -132,7 +135,6 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	// --- step 1: Management API key --------------------------------------------------------------------
 
 	@Override
-	@SuppressWarnings("unchecked")
 	public CredentialCheck saveManagementKey(final BaseStoreModel store, final String apiKey)
 	{
 		final String key = StringUtils.trimToNull(apiKey);
@@ -140,7 +142,20 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 		{
 			return new CredentialCheck(false, false, null, null, List.of(), "missing");
 		}
+		final CockpitLock lock = lockService.acquire(store, Operations.SETUP);
+		try
+		{
+			return checkAndStoreManagementKey(store, key);
+		}
+		finally
+		{
+			releaseQuietly(lock);
+		}
+	}
 
+	@SuppressWarnings("unchecked")
+	private CredentialCheck checkAndStoreManagementKey(final BaseStoreModel store, final String key)
+	{
 		final Response me = managementApiClient.get(Environment.of(store), "/me", key);
 		if (!me.ok())
 		{
@@ -225,16 +240,24 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 		{
 			return false;
 		}
-		final MerchantAccounts visible = merchantAccounts(store);
-		final boolean known = visible.failure() == null
-				&& visible.accounts().stream().anyMatch(account -> account.id().equals(merchantAccount));
-		if (!known)
+		final CockpitLock lock = lockService.acquire(store, Operations.SETUP);
+		try
 		{
-			return false;
+			final MerchantAccounts visible = merchantAccounts(store);
+			final boolean known = visible.failure() == null
+					&& visible.accounts().stream().anyMatch(account -> account.id().equals(merchantAccount));
+			if (!known)
+			{
+				return false;
+			}
+			store.setAdyenMerchantAccount(merchantAccount);
+			modelService.save(store);
+			return true;
 		}
-		store.setAdyenMerchantAccount(merchantAccount);
-		modelService.save(store);
-		return true;
+		finally
+		{
+			releaseQuietly(lock);
+		}
 	}
 
 	// --- step 3: storefront credentials ----------------------------------------------------------------
@@ -269,17 +292,14 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	@Override
 	public ProvisionReport provision(final BaseStoreModel store, final SetupRequests.Provision request)
 	{
-		if (!provisioning.add(store.getUid()))
-		{
-			throw new ProvisioningInProgressException(store.getUid());
-		}
+		final CockpitLock lock = lockService.acquire(store, Operations.SETUP);
 		try
 		{
 			return runProvisioning(store, request);
 		}
 		finally
 		{
-			provisioning.remove(store.getUid());
+			releaseQuietly(lock);
 		}
 	}
 
@@ -488,6 +508,27 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	public void setConfigurationService(final ConfigurationService configurationService)
 	{
 		this.configurationService = configurationService;
+	}
+
+	/**
+	 * Releases the lock without letting a failure replace the operation's own result or exception; the lock
+	 * row expires by its time to live. Logs the lock key only.
+	 */
+	protected void releaseQuietly(final CockpitLock lock)
+	{
+		try
+		{
+			lockService.release(lock);
+		}
+		catch (final RuntimeException e)
+		{
+			LOG.warn("Could not release lock {}; it expires by its time to live.", lock.key());
+		}
+	}
+
+	public void setLockService(final CockpitLockService lockService)
+	{
+		this.lockService = lockService;
 	}
 
 	public void setManagementApiClient(final ManagementApiClient managementApiClient)
