@@ -1,0 +1,26 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v3/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "403"
+      }
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "type": "https://docs.adyen.com/errors/forbidden",
+      "title": "Forbidden",
+      "status": 403,
+      "detail": "Stub Forbidden.",
+      "requestId": "STUB-REQUEST-ID",
+      "errorCode": "00_403"
+    }
+  }
+}

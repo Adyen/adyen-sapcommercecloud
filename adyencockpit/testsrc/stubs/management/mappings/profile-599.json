@@ -1,0 +1,22 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v3/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "599"
+      }
+    }
+  },
+  "response": {
+    "status": 599,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "title": "Stub unknown server status",
+      "status": 599
+    }
+  }
+}

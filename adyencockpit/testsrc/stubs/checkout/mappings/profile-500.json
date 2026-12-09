@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v71/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "500"
+      }
+    }
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "status": 500,
+      "errorCode": "905",
+      "message": "Unexpected error",
+      "errorType": "validation"
+    }
+  }
+}

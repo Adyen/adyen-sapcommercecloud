@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/api/v2/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "500"
+      }
+    }
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "message": "Stub internal_error.",
+      "type": "internal_error",
+      "api_error_code": "internal_error",
+      "http_status_code": 500
+    }
+  }
+}

@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,7 +28,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.adyen.cockpit.api.routes.BootstrapRoute;
 import com.adyen.cockpit.setup.CockpitSetupService;
-import com.adyen.cockpit.setup.ProvisioningInProgressException;
+import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.dto.CredentialCheck;
 import com.adyen.cockpit.setup.dto.MerchantAccountView;
 import com.adyen.cockpit.setup.dto.MerchantAccounts;
@@ -379,15 +380,42 @@ public class SetupRoutesServletTest
 		verify(setup, never()).provision(any(), any());
 	}
 
+	private static final Instant EXPIRES = Instant.parse("2026-12-04T10:30:00Z");
+	private static final String HELD_MESSAGE = "Another change to this store's Adyen setup is already running, "
+			+ "started by admin on node 2. Wait for it to finish; its lock expires at 2026-12-04T10:30:00Z.";
+
+	private static void assertHolderNamed(final MockHttpServletResponse response) throws IOException
+	{
+		assertRefusal(response, 409, "OPERATION_IN_PROGRESS", HELD_MESSAGE);
+		assertEquals("admin", json(response).get("details").get("holderUser").asText());
+		assertEquals(2, json(response).get("details").get("holderNode").asInt());
+		assertEquals("2026-12-04T10:30:00Z", json(response).get("details").get("expiresAt").asText());
+	}
+
 	@Test
-	public void provisionAlreadyRunningAnswers409OperationInProgress() throws IOException
+	public void provisionAlreadyRunningAnswers409NamingTheHolderAndTheExpiry() throws IOException
 	{
 		signIn(ADMIN);
 		when(setup.provisionProblem(eq(store), any(SetupRequests.Provision.class))).thenReturn(Optional.empty());
 		when(setup.provision(eq(store), any(SetupRequests.Provision.class)))
-				.thenThrow(new ProvisioningInProgressException("us"));
-		assertRefusal(call(servlet, post("/setup/provision", PROVISION_BODY)), 409, "OPERATION_IN_PROGRESS",
-				"Credentials are already being created for this store. Wait for that run to finish.");
+				.thenThrow(new CockpitLockHeldException("us|setup", "admin", 2, EXPIRES));
+		assertHolderNamed(call(servlet, post("/setup/provision", PROVISION_BODY)));
+	}
+
+	@Test
+	public void managementKeyWhileTheStoreIsLockedAnswers409NamingTheHolderAndTheExpiry() throws IOException
+	{
+		signIn(ADMIN);
+		when(setup.saveManagementKey(store, "k")).thenThrow(new CockpitLockHeldException("us|setup", "admin", 2, EXPIRES));
+		assertHolderNamed(call(servlet, post("/setup/management-key", "{\"store\":\"us\",\"apiKey\":\"k\"}")));
+	}
+
+	@Test
+	public void merchantAccountWhileTheStoreIsLockedAnswers409NamingTheHolderAndTheExpiry() throws IOException
+	{
+		signIn(ADMIN);
+		when(setup.saveMerchantAccount(store, "A")).thenThrow(new CockpitLockHeldException("us|setup", "admin", 2, EXPIRES));
+		assertHolderNamed(call(servlet, post("/setup/merchant-account", "{\"store\":\"us\",\"merchantAccount\":\"A\"}")));
 	}
 
 	@Test

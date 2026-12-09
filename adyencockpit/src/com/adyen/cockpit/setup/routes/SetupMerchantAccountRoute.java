@@ -4,6 +4,7 @@ import com.adyen.cockpit.api.CockpitApiException;
 import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.ErrorCode;
+import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.dto.SetupRequests;
 
 import de.hybris.platform.store.BaseStoreModel;
@@ -25,7 +26,16 @@ public class SetupMerchantAccountRoute extends AbstractSetupRoute
 		{
 			throw new CockpitApiException(ErrorCode.INVALID_REQUEST, "Name a base store and a merchant account.");
 		}
-		if (!setup().saveMerchantAccount(store, body.merchantAccount()))
+		final boolean saved;
+		try
+		{
+			saved = setup().saveMerchantAccount(store, body.merchantAccount());
+		}
+		catch (final CockpitLockHeldException e)
+		{
+			throw operationInProgress(e);
+		}
+		if (!saved)
 		{
 			throw new CockpitApiException(ErrorCode.REQUEST_REJECTED,
 					"That merchant account is not one this store's key can see.");

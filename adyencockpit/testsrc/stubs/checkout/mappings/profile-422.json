@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v71/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "422"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "status": 422,
+      "errorCode": "130",
+      "message": "Required field 'merchantAccount' is not provided.",
+      "errorType": "validation"
+    }
+  }
+}

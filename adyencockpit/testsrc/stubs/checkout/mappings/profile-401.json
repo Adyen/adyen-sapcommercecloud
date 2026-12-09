@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v71/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "401"
+      }
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "status": 401,
+      "errorCode": "000",
+      "message": "HTTP Status Response - Unauthorized",
+      "errorType": "security"
+    }
+  }
+}
