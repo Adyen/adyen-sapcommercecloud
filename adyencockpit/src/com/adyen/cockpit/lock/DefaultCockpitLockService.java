@@ -201,8 +201,14 @@ public class DefaultCockpitLockService implements CockpitLockService
 	}
 
 	/**
-	 * Never throws: a failure here must not replace the result or the exception of the operation the lock
-	 * guarded. A row that could not be removed expires by its time to live.
+	 * A failure to find or remove the row is logged and swallowed, so it never replaces the result or the
+	 * exception of the operation the lock guarded; a row that could not be removed expires by its time to live.
+	 * The only exception thrown is the {@link IllegalStateException} for a call inside a transaction, as for
+	 * {@link #acquire}: that is a programming error in the caller, not a release failure, and is reported before
+	 * anything is read or removed.
+	 *
+	 * @throws IllegalStateException
+	 *            when called inside a transaction
 	 */
 	@Override
 	public void release(final CockpitLock lock)

@@ -27,6 +27,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.InOrder;
 import org.springframework.http.HttpMethod;
+import org.springframework.web.client.RestTemplate;
 
 import com.adyen.cockpit.lock.CockpitLock;
 import com.adyen.cockpit.lock.CockpitLockHeldException;
@@ -83,7 +84,10 @@ public class DefaultCockpitSetupServiceTest
 
 		FakeAdyen()
 		{
-			// The fake answers exchange(); a retried GET would be recorded as a second call.
+			// The fake answers exchange(), so it needs no network client: the template constructor builds no JDK
+			// HttpClient, which would otherwise be left open with its selector thread after every test.
+			super(new RestTemplate());
+			// A retried GET would be recorded as a second call.
 			setMaxAttempts(1);
 		}
 

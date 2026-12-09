@@ -6,10 +6,13 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.nio.file.Files;
@@ -19,14 +22,24 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Configuration;
+import org.apache.logging.log4j.core.config.LoggerConfig;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -580,11 +593,50 @@ public class ManagementApiStubContractTest
 	 * {@code logLine} hook contains the key, and the hook is live (known lines are in the capture). Does not
 	 * prove, by itself, that nothing else logs: {@link #theClientLogsOnlyThroughLogLine()} does. There is no
 	 * System.out/err capture: log4j2's console appender keeps its original stream, so such a capture would see
-	 * nothing and prove nothing. Logging by the JDK or Spring below the client is out of reach of this test;
-	 * the key travels only in a request header, which neither logs at INFO.
+	 * nothing and prove nothing. Logging by Spring and other libraries below the client is checked by
+	 * {@link #noLog4jEventContainsTheKeyAcrossEveryScenario()}, which runs only under the platform.
 	 */
 	@Test
 	public void noLineThroughLogLineContainsTheKeyAcrossEveryScenario()
+	{
+		runEveryScenario();
+		assertTrue(logLines.size() > 20);
+		assertNoLeak();
+	}
+
+	/**
+	 * Proves: with every log4j logger opened to ALL, no event that reached log4j during every scenario (its
+	 * message, logger name or stack trace) contains the key. That covers Spring's RestTemplate and anything else
+	 * that logs through log4j2, commons-logging or SLF4J, not only the client's own {@code logLine}.
+	 * <p>
+	 * Runs only where log4j-core is the logging backend, that is under the platform ({@code ant unittests},
+	 * CI). A standalone runner without the platform has to force log4j's SimpleLoggerContextFactory,
+	 * which has no appenders to attach to, so there the test is skipped, not passed. Logging by the JDK
+	 * HttpClient through java.util.logging is not captured; it is off unless {@code jdk.httpclient.HttpClient.log}
+	 * is set.
+	 */
+	@Test
+	public void noLog4jEventContainsTheKeyAcrossEveryScenario()
+	{
+		assumeTrue("log4j-core is not the logging backend (standalone runner); runs under the platform",
+				LogManager.getContext(false) instanceof LoggerContext);
+		final List<String> events = new CopyOnWriteArrayList<>();
+		try (Log4jCapture capture = Log4jCapture.attach(events::add))
+		{
+			runEveryScenario();
+			// A failure below the client, so that exception messages and stack traces reach the capture too.
+			client.call(HttpMethod.GET, "http://127.0.0.1:1/v3", "/me", null, KEY);
+		}
+		assertTrue("The capture must see the client's own known line: " + events,
+				events.stream().anyMatch(event -> event.contains("Adyen answered 401 to GET /v3/me.")));
+		for (final String event : events)
+		{
+			assertFalse("Log event leaks the key: " + event, event.contains(KEY));
+		}
+	}
+
+	/** Every method against every profile, store-bound and explicit, plus the known-line checks of the capture. */
+	private void runEveryScenario()
 	{
 		useShortTimeouts();
 		stub.profile("401");
@@ -606,8 +658,73 @@ public class ManagementApiStubContractTest
 				storeBound(method, "/merchants/StubMerchantA/webhooks/WH-STUB-1");
 			}
 		}
-		assertTrue(logLines.size() > 20);
-		assertNoLeak();
+	}
+
+	/**
+	 * An appender attached to the root and to every configured logger, with every one of them opened to ALL
+	 * (a logger configured at INFO, or not additive, would otherwise keep DEBUG events from the root). Closing it
+	 * detaches the appender and restores every level.
+	 */
+	private static final class Log4jCapture implements AutoCloseable
+	{
+		private final LoggerContext context;
+		private final AbstractAppender appender;
+		private final Map<LoggerConfig, Level> previousLevels = new LinkedHashMap<>();
+
+		private Log4jCapture(final LoggerContext context, final AbstractAppender appender)
+		{
+			this.context = context;
+			this.appender = appender;
+		}
+
+		static Log4jCapture attach(final Consumer<String> sink)
+		{
+			final LoggerContext context = (LoggerContext) LogManager.getContext(false);
+			final AbstractAppender appender = new AbstractAppender("cockpitKeyLeakCapture", null, null, true, Property.EMPTY_ARRAY)
+			{
+				@Override
+				public void append(final LogEvent event)
+				{
+					final StringBuilder text = new StringBuilder(event.getLoggerName()).append(' ')
+							.append(event.getMessage().getFormattedMessage());
+					if (event.getThrown() != null)
+					{
+						final StringWriter trace = new StringWriter();
+						event.getThrown().printStackTrace(new PrintWriter(trace));
+						text.append('\n').append(trace);
+					}
+					sink.accept(text.toString());
+				}
+			};
+			appender.start();
+			final Log4jCapture capture = new Log4jCapture(context, appender);
+			final Configuration configuration = context.getConfiguration();
+			final List<LoggerConfig> loggers = new ArrayList<>(configuration.getLoggers().values());
+			if (!loggers.contains(configuration.getRootLogger()))
+			{
+				loggers.add(configuration.getRootLogger());
+			}
+			for (final LoggerConfig logger : loggers)
+			{
+				capture.previousLevels.put(logger, logger.getLevel());
+				logger.addAppender(appender, Level.ALL, null);
+				logger.setLevel(Level.ALL);
+			}
+			context.updateLoggers();
+			return capture;
+		}
+
+		@Override
+		public void close()
+		{
+			for (final Map.Entry<LoggerConfig, Level> entry : previousLevels.entrySet())
+			{
+				entry.getKey().removeAppender(appender.getName());
+				entry.getKey().setLevel(entry.getValue());
+			}
+			context.updateLoggers();
+			appender.stop();
+		}
 	}
 
 	/**
