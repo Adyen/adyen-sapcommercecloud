@@ -297,6 +297,17 @@ public class DefaultAdyenCheckoutApiFacade extends DefaultAdyenCheckoutFacade im
                                                               PaymentRequest paymentRequest,
                                                               RequestInfo requestInfo, CustomerModel customer,
                                                               AdyenPartialPaymentOrderData partialPaymentData) throws Exception {
+        if (paymentRequest == null) {
+            throw new IllegalArgumentException("Payment request must not be null");
+        }
+        if (partialPaymentData == null || StringUtils.isBlank(partialPaymentData.getPspReference())) {
+            throw new IllegalArgumentException("Partial payment data without a PSP reference");
+        }
+        // The reference of this leg comes from the server-side partial payment, never from the request body: the
+        // reference comes back as merchantReference on /additional-details, where it selects the order that
+        // gets its payment status updated, so a shopper-supplied value could point at another shopper's order.
+        paymentRequest.setReference(partialPaymentData.getPspReference());
+
         // Get Adyen checkout API service
         AdyenCheckoutApiService adyenService = getAdyenPaymentService();
 

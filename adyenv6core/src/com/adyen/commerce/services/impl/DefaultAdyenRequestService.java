@@ -356,6 +356,11 @@ public class DefaultAdyenRequestService implements AdyenRequestService {
         return paymentRequest;
     }
 
+    /**
+     * Builds the request for the gift card leg of a partial payment.
+     * {@code originPaymentsRequest.getReference()} is used as is and must therefore already be server-controlled:
+     * it ends up as the merchant reference that later selects the order on the additional-details call.
+     */
     protected PaymentRequest buildPartialPaymentRequest(String merchantAccount, CartData cartData,
                                                       PaymentRequest originPaymentsRequest, RequestInfo requestInfo,
                                                       CustomerModel customerModel, java.math.BigDecimal customAmount, String currency) {
