@@ -1,0 +1,8 @@
+{
+  "accounts": [
+    { "id": "DemoMerchantECOM", "name": "Demo Merchant (e-commerce)", "status": "Active" },
+    { "id": "DemoMerchantPOS", "name": "Demo Merchant (point of sale)", "status": "Active" },
+    { "id": "DemoMerchantOld", "name": "Demo Merchant (closed)", "status": "Closed" }
+  ],
+  "failure": null
+}

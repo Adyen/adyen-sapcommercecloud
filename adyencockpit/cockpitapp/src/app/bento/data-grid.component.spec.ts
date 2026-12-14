@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ListQuery, listParams, withFilter } from '../core/list-query';
+import { ListQuery, listParams } from '../core/list-query';
 import { Page } from '../core/page.types';
 import { BDataGrid, BDataGridColumn } from './data-grid.component';
 

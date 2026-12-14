@@ -1,0 +1,8 @@
+{
+  "user": "demo.admin",
+  "admin": true,
+  "stores": [
+    { "uid": "demo-store-connected", "configured": true },
+    { "uid": "demo-store-new", "configured": false }
+  ]
+}

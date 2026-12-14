@@ -16,6 +16,7 @@ export type BButtonVariant =
  * and keyboard behaviour stay the platform's.
  */
 @Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- attribute-selector component on native button/anchor, by design
   selector: 'button[bButton], a[bButton]',
   imports: [BIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,

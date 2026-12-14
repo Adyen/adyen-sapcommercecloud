@@ -71,7 +71,7 @@ import { BButton } from './button.component';
 })
 export class BSettingsForm {
   // Any value type: the frame only reads state, never the settings themselves.
-  readonly controller = input.required<SettingsFormController<any, any>>();
+  readonly controller = input.required<SettingsFormController<unknown, Record<string, unknown>>>();
   readonly saveLabel = input('Save');
   readonly cancelLabel = input('Cancel');
   readonly reloadLabel = input('Reload');

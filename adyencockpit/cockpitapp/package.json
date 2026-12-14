@@ -2,10 +2,17 @@
   "name": "adyencockpit",
   "version": "0.0.1",
   "private": true,
+  "engines": {
+    "node": "20.19.4",
+    "npm": "10.8.2"
+  },
   "scripts": {
     "build": "ng build --configuration production",
     "start": "ng serve",
-    "test": "ng test --watch=false"
+    "test": "ng test --watch=false",
+    "lint": "ng lint",
+    "mock": "node dev-mock/server.mjs",
+    "start:mock": "node dev-mock/start.mjs"
   },
   "dependencies": {
     "@adyen/bento-design-tokens": "2.13.0",
@@ -22,8 +29,12 @@
     "@angular/build": "^21.2.0",
     "@angular/cli": "^21.2.0",
     "@angular/compiler-cli": "^21.2.0",
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "21.4.0",
+    "eslint": "^10.3.0",
     "jsdom": "^29.1.1",
     "typescript": "~5.9.0",
+    "typescript-eslint": "8.59.2",
     "vitest": "^4.1.12"
   }
 }

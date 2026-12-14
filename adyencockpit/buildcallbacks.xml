@@ -43,6 +43,10 @@
       Builds the cockpit application with the Node that ships with the platform, so the result does not
       depend on what happens to be installed on the machine running the build. Set
       adyencockpit.spa.build.skip=true to assemble from resources/webapp instead.
+
+      adyencockpit.spa.build.strict=true (CI) turns both fallbacks into a build failure: a missing
+      package.json, or skip=true, would otherwise package the placeholder page without a warning.
+      A failing npm command fails the build in either mode (invokeNpm runs with failonerror=true).
     -->
     <macrodef name="adyencockpit_build_spa">
         <sequential>
@@ -59,6 +63,12 @@
                     <invokeNpm path="${adyencockpit_spa_home}" arguments="run build"/>
                 </then>
                 <else>
+                    <if>
+                        <istrue value="${adyencockpit.spa.build.strict}"/>
+                        <then>
+                            <fail message="adyencockpit: the application build is required (adyencockpit.spa.build.strict=true) but ${adyencockpit_spa_home}/package.json is missing or adyencockpit.spa.build.skip=true. Refusing to package the placeholder from resources/webapp."/>
+                        </then>
+                    </if>
                     <echo level="info"
                           message="adyencockpit: no application project found or the build is skipped; the fragment will carry resources/webapp."/>
                 </else>
@@ -79,6 +89,12 @@
                     </copy>
                 </then>
                 <else>
+                    <if>
+                        <istrue value="${adyencockpit.spa.build.strict}"/>
+                        <then>
+                            <fail message="adyencockpit: no Angular output at ${adyencockpit_spa_dist} (adyencockpit.spa.build.strict=true). Refusing to package the placeholder from resources/webapp."/>
+                        </then>
+                    </if>
                     <copy todir="${adyencockpit_staging}/META-INF/resources/adyencockpit">
                         <fileset dir="${ext.adyencockpit.path}/resources/webapp"/>
                     </copy>
