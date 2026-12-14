@@ -26,6 +26,7 @@ import com.adyen.commerce.facades.AdyenOrderFacade;
 import com.adyen.v6.repository.OrderRepository;
 import com.adyen.v6.service.AdyenBusinessProcessService;
 import com.adyen.commerce.services.AdyenCartRestorationService;
+import com.adyen.commerce.services.AdyenOrderOwnershipService;
 import com.adyen.v6.service.ThreeDSAuthorizationService;
 import de.hybris.platform.commercefacades.order.CheckoutFacade;
 import de.hybris.platform.commercefacades.user.data.AddressData;
@@ -72,6 +73,7 @@ public class DefaultAdyenCartRestorationService implements AdyenCartRestorationS
     private AdyenBusinessProcessService adyenBusinessProcessService;
     private ThreeDSAuthorizationService threeDSAuthorizationService;
     private Populator<AddressModel, AddressData> addressPopulator;
+    private AdyenOrderOwnershipService adyenOrderOwnershipService;
 
     @Override
     public void lockSessionCart() {
@@ -105,6 +107,10 @@ public class DefaultAdyenCartRestorationService implements AdyenCartRestorationS
         final OrderModel orderModel = orderRepository.getOrderModel(orderCode);
         if (orderModel == null) {
             LOGGER.error("Could not restore cart to session, order with code '{}' not found!", orderCode);
+            return;
+        }
+        if (!isOrderOfCurrentShopper(orderModel)) {
+            LOGGER.warn("Rejected cart restoration from order '{}': the order belongs to another shopper or store", orderCode);
             return;
         }
 
@@ -320,4 +326,21 @@ public class DefaultAdyenCartRestorationService implements AdyenCartRestorationS
     public void setAddressPopulator(final Populator<AddressModel, AddressData> addressPopulator) {
         this.addressPopulator = addressPopulator;
     }
+
+    protected boolean isOrderOfCurrentShopper(OrderModel order) {
+        final AdyenOrderOwnershipService ownershipService = getAdyenOrderOwnershipService();
+        if (ownershipService == null) {
+            throw new IllegalStateException("adyenOrderOwnershipService is not configured on " + getClass().getName());
+        }
+        return ownershipService.isOrderOfCurrentShopper(order);
+    }
+
+    public AdyenOrderOwnershipService getAdyenOrderOwnershipService() {
+        return adyenOrderOwnershipService;
+    }
+
+    public void setAdyenOrderOwnershipService(AdyenOrderOwnershipService adyenOrderOwnershipService) {
+        this.adyenOrderOwnershipService = adyenOrderOwnershipService;
+    }
+
 }

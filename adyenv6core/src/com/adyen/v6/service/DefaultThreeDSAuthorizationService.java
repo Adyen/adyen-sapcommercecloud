@@ -37,6 +37,7 @@ import de.hybris.platform.servicelayer.dto.converter.Converter;
 import de.hybris.platform.servicelayer.model.ModelService;
 import de.hybris.platform.servicelayer.session.SessionService;
 import de.hybris.platform.store.services.BaseStoreService;
+import com.adyen.commerce.services.AdyenOrderOwnershipService;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.log4j.Logger;
 
@@ -60,6 +61,7 @@ public class DefaultThreeDSAuthorizationService implements ThreeDSAuthorizationS
     private OrderRepository orderRepository;
     private AdyenPaymentServiceFactory adyenPaymentServiceFactory;
     private BaseStoreService baseStoreService;
+    private AdyenOrderOwnershipService adyenOrderOwnershipService;
     private ModelService modelService;
     private AdyenTransactionService adyenTransactionService;
     private AdyenOrderService adyenOrderService;
@@ -198,6 +200,11 @@ public class DefaultThreeDSAuthorizationService implements ThreeDSAuthorizationS
         if (orderModel == null) {
             throw new InvalidCartException("Order '" + orderCode + "' does not exist!");
         }
+        if (!isOrderOfCurrentShopper(orderModel)) {
+            // Same message as for a missing order, so a shopper cannot probe which codes exist
+            LOGGER.warn("Rejected access to order '" + orderCode + "': the order belongs to another shopper or store");
+            throw new InvalidCartException("Order '" + orderCode + "' does not exist!");
+        }
 
         sessionService.removeAttribute(SESSION_PENDING_ORDER_CODE);
         clear3DSSessionTokens();
@@ -206,6 +213,22 @@ public class DefaultThreeDSAuthorizationService implements ThreeDSAuthorizationS
     }
 
     // Getters and Setters
+    protected boolean isOrderOfCurrentShopper(OrderModel order) {
+        final AdyenOrderOwnershipService ownershipService = getAdyenOrderOwnershipService();
+        if (ownershipService == null) {
+            throw new IllegalStateException("adyenOrderOwnershipService is not configured on " + getClass().getName());
+        }
+        return ownershipService.isOrderOfCurrentShopper(order);
+    }
+
+    public AdyenOrderOwnershipService getAdyenOrderOwnershipService() {
+        return adyenOrderOwnershipService;
+    }
+
+    public void setAdyenOrderOwnershipService(AdyenOrderOwnershipService adyenOrderOwnershipService) {
+        this.adyenOrderOwnershipService = adyenOrderOwnershipService;
+    }
+
     public SessionService getSessionService() {
         return sessionService;
     }
