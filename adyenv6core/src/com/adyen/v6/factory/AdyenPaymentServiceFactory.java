@@ -20,6 +20,7 @@
  */
 package com.adyen.v6.factory;
 
+import com.adyen.commerce.services.AdyenStoredPaymentMethodOwnershipService;
 import com.adyen.commerce.services.PaymentMethodNameOverrideService;
 import com.adyen.commerce.services.impl.DefaultAdyenRequestService;
 import com.adyen.v6.service.*;
@@ -38,6 +39,7 @@ public class AdyenPaymentServiceFactory {
     private final RetryTemplate adyenCustomerInteractionRetryTemplate;
     private final RetryTemplate adyenBackgroundProcessRetryTemplate;
     protected PaymentAuthorisationGuardService paymentAuthorisationGuardService;
+    protected AdyenStoredPaymentMethodOwnershipService adyenStoredPaymentMethodOwnershipService;
 
 
     public AdyenPaymentServiceFactory(final AdyenMerchantAccountStrategy adyenMerchantAccountStrategy, @Lazy DefaultAdyenRequestService defaultAdyenRequestService, PaymentMethodNameOverrideService paymentMethodNameOverrideService, RetryTemplate adyenCustomerInteractionRetryTemplate, RetryTemplate adyenBackgroundProcessRetryTemplate) {
@@ -52,7 +54,12 @@ public class AdyenPaymentServiceFactory {
         String webMerchantAccount = adyenMerchantAccountStrategy.getWebMerchantAccount(baseStoreModel);
         DefaultAdyenCheckoutApiService defaultAdyenCheckoutApiService = new DefaultAdyenCheckoutApiService(baseStoreModel, webMerchantAccount, defaultAdyenRequestService,paymentMethodNameOverrideService, adyenCustomerInteractionRetryTemplate, adyenBackgroundProcessRetryTemplate);
         defaultAdyenCheckoutApiService.setPaymentAuthorisationGuardService(paymentAuthorisationGuardService);
+        defaultAdyenCheckoutApiService.setAdyenStoredPaymentMethodOwnershipService(adyenStoredPaymentMethodOwnershipService);
         return defaultAdyenCheckoutApiService;
+    }
+
+    public void setAdyenStoredPaymentMethodOwnershipService(final AdyenStoredPaymentMethodOwnershipService adyenStoredPaymentMethodOwnershipService) {
+        this.adyenStoredPaymentMethodOwnershipService = adyenStoredPaymentMethodOwnershipService;
     }
 
     public void setPaymentAuthorisationGuardService(final PaymentAuthorisationGuardService paymentAuthorisationGuardService) {
