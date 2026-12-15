@@ -8,7 +8,7 @@ Backoffice webapp, with a thin API behind it.
 `ant build` runs `npm ci` and `npm run build` in `cockpitapp/` with the Node that ships with the
 platform (`npmancillary`, currently 20.19.4 with npm 10.8.2). `cockpitapp/.nvmrc` and the `engines`
 field of `cockpitapp/package.json` pin exactly that version; change all three together when the platform
-bundles another one. Build-JDK21 fails when `.nvmrc` and the bundled Node differ.
+bundles another one. A CI build should fail when `.nvmrc` and the bundled Node differ.
 
 ### Lint and unit tests
 
@@ -19,9 +19,9 @@ npm run lint   # ng lint: ESLint with angular-eslint (flat config in eslint.conf
 npm test       # ng test --watch=false: Vitest through Angular's @angular/build:unit-test builder
 ```
 
-Both exit non-zero on a failure. Build-JDK21 runs them (in this order, on the platform's bundled Node) in
-the stage 'Cockpit toolchain and tokens', right after `npm ci`, so a lint error or a failing test stops the
-build before the long `ant` build starts. The strict type check (`strict`, `strictTemplates`) and the bundle
+Both exit non-zero on a failure. CI should run them (in this order, on the platform's bundled Node)
+right after `npm ci`, so a lint error or a failing test stops the build before the long `ant` build
+starts. The strict type check (`strict`, `strictTemplates`) and the bundle
 budget in `angular.json` are enforced by the production `ng build` that the `ant` build runs.
 
 ### Strict mode (`adyencockpit.spa.build.strict`)
@@ -31,8 +31,8 @@ is missing, when `adyencockpit.spa.build.skip=true`, or when there is no Angular
 locally and dangerous in CI, because a package with the placeholder looks like a good one.
 
 Set `adyencockpit.spa.build.strict=true` (default `false`, see `project.properties`) to make the build fail
-in all three cases instead. Build-JDK21 passes `-Dadyencockpit.spa.build.strict=true` whenever the plugin
-contains the cockpit. A failing `npm` command fails the build in either mode.
+in all three cases instead. CI builds should pass `-Dadyencockpit.spa.build.strict=true`. A failing `npm`
+command fails the build in either mode.
 
 ## Local development
 
