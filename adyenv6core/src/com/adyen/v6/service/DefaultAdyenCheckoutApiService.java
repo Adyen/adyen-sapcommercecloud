@@ -22,6 +22,7 @@ package com.adyen.v6.service;
 
 import com.adyen.commerce.data.AdyenPartialPaymentOrderData;
 import com.adyen.commerce.services.AdyenRequestService;
+import com.adyen.commerce.services.AdyenStoredPaymentMethodOwnershipService;
 import com.adyen.commerce.services.PaymentMethodNameOverrideService;
 import com.adyen.model.RequestOptions;
 import com.adyen.model.checkout.*;
@@ -54,6 +55,9 @@ public class DefaultAdyenCheckoutApiService extends AbstractAdyenApiService impl
     /** Optional: without it no guard runs. Set by {@code AdyenPaymentServiceFactory}. */
     protected PaymentAuthorisationGuardService paymentAuthorisationGuardService;
 
+    /** Needed whenever the shopper's own payment request is processed. Set by {@code AdyenPaymentServiceFactory}. */
+    protected AdyenStoredPaymentMethodOwnershipService adyenStoredPaymentMethodOwnershipService;
+
     public DefaultAdyenCheckoutApiService(BaseStoreModel baseStore, String merchantAccount, AdyenRequestService adyenRequestService, PaymentMethodNameOverrideService paymentMethodNameOverrideService, RetryTemplate adyenCustomerInteractionRetryTemplate, RetryTemplate adyenBackgroundProcessRetryTemplate) {
         super(baseStore, merchantAccount, adyenRequestService,adyenCustomerInteractionRetryTemplate, adyenBackgroundProcessRetryTemplate);
         this.paymentMethodNameOverrideService = paymentMethodNameOverrideService;
@@ -70,6 +74,26 @@ public class DefaultAdyenCheckoutApiService extends AbstractAdyenApiService impl
         }
     }
 
+    /**
+     * Refuses a stored token in the shopper's request that is not the shopper's. Does nothing for a server-built
+     * flow, which passes no shopper request.
+     *
+     * @throws IllegalStateException when there is a shopper request and no ownership service (fail closed)
+     */
+    protected void checkStoredPaymentMethodOwnership(final CartData cartData, final PaymentRequest originPaymentsRequest) {
+        if (originPaymentsRequest == null) {
+            return;
+        }
+        if (adyenStoredPaymentMethodOwnershipService == null) {
+            throw new IllegalStateException("No AdyenStoredPaymentMethodOwnershipService configured; refusing to send the shopper's payment request");
+        }
+        adyenStoredPaymentMethodOwnershipService.checkStoredPaymentMethodOfCurrentShopper(cartData, originPaymentsRequest);
+    }
+
+    public void setAdyenStoredPaymentMethodOwnershipService(final AdyenStoredPaymentMethodOwnershipService adyenStoredPaymentMethodOwnershipService) {
+        this.adyenStoredPaymentMethodOwnershipService = adyenStoredPaymentMethodOwnershipService;
+    }
+
     public void setPaymentAuthorisationGuardService(final PaymentAuthorisationGuardService paymentAuthorisationGuardService) {
         this.paymentAuthorisationGuardService = paymentAuthorisationGuardService;
     }
@@ -84,6 +108,7 @@ public class DefaultAdyenCheckoutApiService extends AbstractAdyenApiService impl
         LOG.debug("Component payment");
 
         checkGuards(cartData, PaymentAuthorisationStage.PAYMENT);
+        checkStoredPaymentMethodOwnership(cartData, originPaymentsRequest);
 
         PaymentsApi checkoutApi = new PaymentsApi(client);
 
@@ -130,6 +155,7 @@ public class DefaultAdyenCheckoutApiService extends AbstractAdyenApiService impl
         LOG.debug("Processing partial payment with custom amount: " + customAmount + " " + currency);
 
         checkGuards(cartData, PaymentAuthorisationStage.PARTIAL_PAYMENT);
+        checkStoredPaymentMethodOwnership(cartData, originPaymentsRequest);
 
         PaymentsApi checkoutApi = new PaymentsApi(client);
 

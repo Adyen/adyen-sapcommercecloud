@@ -67,6 +67,26 @@ public class DefaultAdyenPayPalExpressCheckoutFacade extends DefaultAdyenExpress
         }
     }
 
+    /**
+     * Removes any stored payment method token from the shopper-supplied payment method. A shopper-supplied token must
+     * never reach Adyen unchecked, and express PayPal has no stored token. The submit goes through
+     * {@code sendPaymentRequest}, which does not run the stored payment method ownership check.
+     *
+     * @throws IllegalArgumentException when the payment method is not PayPal (express PayPal sends nothing else)
+     */
+    protected void stripStoredPaymentMethod(final PaymentRequest paymentRequest) {
+        if (paymentRequest == null || paymentRequest.getPaymentMethod() == null) {
+            return;
+        }
+        final Object details = paymentRequest.getPaymentMethod().getActualInstance();
+        if (details instanceof PayPalDetails payPalDetails) {
+            payPalDetails.setStoredPaymentMethodId(null);
+            payPalDetails.setRecurringDetailReference(null);
+        } else if (details != null) {
+            throw new IllegalArgumentException("Express PayPal checkout accepts a PayPal payment method only");
+        }
+    }
+
     public void setPaymentAuthorisationGuardService(PaymentAuthorisationGuardService paymentAuthorisationGuardService) {
         this.paymentAuthorisationGuardService = paymentAuthorisationGuardService;
     }
@@ -90,6 +110,7 @@ public class DefaultAdyenPayPalExpressCheckoutFacade extends DefaultAdyenExpress
         requestInfo.setStorefrontType(StorefrontType.EXPRESSOCC);
         requestInfo.setShopperLocale(adyenCheckoutFacade.getShopperLocale());
 
+        stripStoredPaymentMethod(paymentRequest);
         checkPaymentAuthorisationGuards(expressCart);
         PaymentResponse paymentResponse = adyenCheckoutFacade.getAdyenPaymentService().sendPaymentRequest(paymentRequest, requestInfo);
         PayPalExpressSubmitResponse payPalExpressSubmitResponse = new PayPalExpressSubmitResponse();
@@ -125,6 +146,7 @@ public class DefaultAdyenPayPalExpressCheckoutFacade extends DefaultAdyenExpress
         requestInfo.setStorefrontType(StorefrontType.ACCELERATOR);
         requestInfo.setShopperLocale(adyenCheckoutFacade.getShopperLocale());
 
+        stripStoredPaymentMethod(paymentRequest);
         checkPaymentAuthorisationGuards(expressCart);
         PaymentResponse paymentResponse = adyenCheckoutFacade.getAdyenPaymentService().sendPaymentRequest(paymentRequest, requestInfo);
 
@@ -155,6 +177,7 @@ public class DefaultAdyenPayPalExpressCheckoutFacade extends DefaultAdyenExpress
         requestInfo.setStorefrontType(StorefrontType.ACCELERATOR);
         requestInfo.setShopperLocale(adyenCheckoutFacade.getShopperLocale());
 
+        stripStoredPaymentMethod(paymentRequest);
         checkPaymentAuthorisationGuards(sessionCart);
         return adyenCheckoutFacade.getAdyenPaymentService().sendPaymentRequest(paymentRequest, requestInfo);
     }

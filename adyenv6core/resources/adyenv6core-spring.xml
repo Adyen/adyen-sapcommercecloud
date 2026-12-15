@@ -178,6 +178,7 @@
         <constructor-arg name="adyenCustomerInteractionRetryTemplate" ref="adyenCustomerInteractionRetryTemplate"/>
         <constructor-arg name="adyenBackgroundProcessRetryTemplate" ref="adyenBackgroundProcessRetryTemplate"/>
         <property name="paymentAuthorisationGuardService" ref="adyenPaymentAuthorisationGuardService"/>
+        <property name="adyenStoredPaymentMethodOwnershipService" ref="adyenStoredPaymentMethodOwnershipService"/>
     </bean>
 
     <!-- Extension point: refuse a payment before anything is sent to Adyen (before /payments, and before the
@@ -252,6 +253,13 @@
     <bean id="defaultAdyenPaymentAuthorizedEventPublisher"
           class="com.adyen.v6.event.AdyenPaymentAuthorizedEventPublisher">
         <property name="eventService" ref="eventService"/>
+    </bean>
+
+    <alias name="defaultAdyenStoredPaymentMethodOwnershipService" alias="adyenStoredPaymentMethodOwnershipService"/>
+    <bean id="defaultAdyenStoredPaymentMethodOwnershipService"
+          class="com.adyen.commerce.services.impl.DefaultAdyenStoredPaymentMethodOwnershipService">
+        <property name="cartService" ref="cartService"/>
+        <property name="cartRepository" ref="adyenCartRepository"/>
     </bean>
 
     <alias name="defaultAdyenOrderOwnershipService" alias="adyenOrderOwnershipService"/>
