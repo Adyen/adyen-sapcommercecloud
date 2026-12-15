@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/api/v2/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "422"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "message": "Stub invalid_request.",
+      "type": "invalid_request",
+      "api_error_code": "param_wrong_value",
+      "http_status_code": 422
+    }
+  }
+}

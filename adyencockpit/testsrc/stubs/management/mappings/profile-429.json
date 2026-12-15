@@ -1,0 +1,27 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v3/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "429"
+      }
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "Content-Type": "application/json",
+      "Retry-After": "2"
+    },
+    "jsonBody": {
+      "type": "https://docs.adyen.com/errors/too-many-requests",
+      "title": "Too Many Requests",
+      "status": 429,
+      "detail": "Stub Too Many Requests.",
+      "requestId": "STUB-REQUEST-ID",
+      "errorCode": "00_429"
+    }
+  }
+}

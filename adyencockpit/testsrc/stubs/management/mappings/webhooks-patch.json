@@ -1,0 +1,17 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "PATCH",
+    "urlPathPattern": "/v3/merchants/[^/]+/webhooks/[^/]+"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "WH-STUB-1",
+      "active": false
+    }
+  }
+}

@@ -1,9 +1,15 @@
 package com.adyen.cockpit.setup.routes;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import org.apache.commons.lang3.StringUtils;
 
 import com.adyen.cockpit.api.AbstractCockpitRoute;
 import com.adyen.cockpit.api.CockpitAccess;
+import com.adyen.cockpit.api.CockpitApiException;
+import com.adyen.cockpit.api.ErrorCode;
+import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.CockpitSetupService;
 
 import de.hybris.platform.store.BaseStoreModel;
@@ -33,6 +39,23 @@ public abstract class AbstractSetupRoute extends AbstractCockpitRoute
 	protected CockpitSetupService setup()
 	{
 		return setupService;
+	}
+
+	/**
+	 * The 409 for a store whose setup lock another run holds. The message names the holder and the expiry
+	 * (ISO-8601); the same three values are in {@code details} for the page.
+	 */
+	protected CockpitApiException operationInProgress(final CockpitLockHeldException held)
+	{
+		final Map<String, Object> details = new LinkedHashMap<>();
+		details.put("holderUser", held.holderUser());
+		details.put("holderNode", held.holderNode());
+		details.put("expiresAt", held.expiresAt().toString());
+		return new CockpitApiException(ErrorCode.OPERATION_IN_PROGRESS,
+				"Another change to this store's Adyen setup is already running, started by " + held.holderUser()
+						+ " on node " + held.holderNode() + ". Wait for it to finish; its lock expires at "
+						+ held.expiresAt() + ".",
+				null, details);
 	}
 
 	/** The store of that uid, or null when the uid is blank or names no store. */

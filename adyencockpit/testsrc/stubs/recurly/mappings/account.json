@@ -1,0 +1,20 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/accounts/[^/]+"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "object": "account",
+      "id": "stub-account-id",
+      "code": "stub-account",
+      "state": "active",
+      "email": "stub@example.com"
+    }
+  }
+}

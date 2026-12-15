@@ -1,0 +1,29 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/v3/merchants"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "itemsTotal": 2,
+      "pagesTotal": 1,
+      "data": [
+        {
+          "id": "StubMerchantA",
+          "name": "Stub merchant A",
+          "status": "Active"
+        },
+        {
+          "id": "StubMerchantB",
+          "name": "Stub merchant B",
+          "status": "Active"
+        }
+      ]
+    }
+  }
+}
