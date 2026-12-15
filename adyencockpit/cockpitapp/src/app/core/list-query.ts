@@ -1,11 +1,8 @@
-import { PageQuery, pageParams } from './page.types';
+import { PageQuery, SortDirection, SortSpec, pageParams } from './page.types';
 
-export type SortDirection = 'asc' | 'desc';
+export type { SortDirection } from './page.types';
 
-export interface SortOrder {
-  field: string;
-  direction: SortDirection;
-}
+export type SortOrder = SortSpec;
 
 /**
  * What a listing request may carry: the paging fields of AD-981 plus sort and filters. The query is

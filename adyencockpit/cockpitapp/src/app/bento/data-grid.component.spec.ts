@@ -137,6 +137,21 @@ describe('BDataGrid with a page, sort and filters', () => {
     expect(button(fixture, 'Previous').disabled).toBe(true);
   });
 
+  it('enables Previous as cursors are learned on a cursor-only listing and disables it once they are cleared', () => {
+    const fixture = setup('cursor', { pageNumber: 1, pageSize: 5 });
+    expect(button(fixture, 'Previous').disabled).toBe(true);
+    click(fixture, button(fixture, 'Next'));
+    click(fixture, button(fixture, 'Next'));
+    expect(footer(fixture)).toContain('Page 3');
+    expect(button(fixture, 'Previous').disabled).toBe(false);
+
+    // A filter change clears the cursors and lands on page 1.
+    fixture.componentInstance.load({ pageNumber: 1, pageSize: 5, filters: { status: ['failed'] } });
+    fixture.detectChanges();
+    expect(footer(fixture)).toContain('Page 1');
+    expect(button(fixture, 'Previous').disabled).toBe(true);
+  });
+
   it('shows no footer for a single short page with neither a total nor a cursor', () => {
     const fixture = setup('cursor', { pageNumber: 1, pageSize: 20, filters: { status: ['failed'] } });
     expect(root(fixture).querySelector('.b-data-grid__footer')).toBeNull();
