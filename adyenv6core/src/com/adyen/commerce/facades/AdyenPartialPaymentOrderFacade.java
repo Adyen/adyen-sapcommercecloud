@@ -25,7 +25,10 @@ public interface AdyenPartialPaymentOrderFacade {
      *
      * @param pspReference The PSP reference of the partial payment order to cancel
      * @throws RuntimeException if the operation fails
+     * @deprecated the stored pspReference is the balance-check one, which Adyen does not know as an order, so
+     * Adyen usually rejects this cancellation; use {@link #cancelPartialPaymentOrder(String, String, String)}
      */
+    @Deprecated
     void cancelPartialPaymentOrder(String pspReference);
 
     /**
@@ -36,7 +39,13 @@ public interface AdyenPartialPaymentOrderFacade {
      * @param pspReference      key of the stored partial payment, looked up and marked CANCELLED on success
      * @param orderPspReference PSP reference of the Adyen order to cancel
      * @param orderData         latest orderData of that order
+     * The default implementation falls back to {@link #cancelPartialPaymentOrder(String)}, so that existing
+     * implementations of this interface keep compiling and behave as before; override it to use the order pair.
+     *
      * @throws RuntimeException if the operation fails
      */
-    void cancelPartialPaymentOrder(String pspReference, String orderPspReference, String orderData);
+    @SuppressWarnings("deprecation")
+    default void cancelPartialPaymentOrder(String pspReference, String orderPspReference, String orderData) {
+        cancelPartialPaymentOrder(pspReference);
+    }
 }

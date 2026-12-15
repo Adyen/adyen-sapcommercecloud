@@ -137,7 +137,10 @@ public class DefaultPartialPaymentOrderFacade implements AdyenPartialPaymentOrde
      * This releases the held amount back to the gift card when the secondary payment fails.
      * Uses the values stored on the record; the stored pspReference is the balance-check one, so Adyen will
      * usually reject this - prefer {@link #cancelPartialPaymentOrder(String, String, String)}.
+     *
+     * @deprecated use {@link #cancelPartialPaymentOrder(String, String, String)}
      */
+    @Deprecated
     @Override
     public void cancelPartialPaymentOrder(String pspReference) {
         LOG.debug("Cancelling partial payment order with PSP reference: " + pspReference);

@@ -144,8 +144,10 @@ public class DefaultAdyenCheckoutApiFacade extends DefaultAdyenCheckoutFacade im
         }
 
         // Payment failed — cancel any partial payment orders (gift card amounts) before throwing
-        cancelPartialPaymentOrdersOnFailure(partialPaymentOrderData == null ? null : partialPaymentOrderData.getPspReference(),
-                resolveOrderToCancel(paymentResponse, paymentRequest));
+        final String partialPaymentPspReference = partialPaymentOrderData != null
+                ? partialPaymentOrderData.getPspReference()
+                : null;
+        cancelPartialPaymentOrdersOnFailure(partialPaymentPspReference, resolveOrderToCancel(paymentResponse, paymentRequest));
         throw new AdyenNonAuthorizedPaymentException(paymentResponse);
     }
 

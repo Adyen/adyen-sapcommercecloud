@@ -128,7 +128,7 @@ public class DefaultAdyenCheckoutApiFacadeOrderCancelTest
     }
 
     @Test
-    public void onlyTheCurrentRecordIsCancelledAndMarked()
+    public void onlyTheCurrentRecordIsCancelled()
     {
         // records are prepended, so giftCard2 is the newer one
         when(cart.getAdyenPartialPaymentOrders()).thenReturn(List.of(giftCard2, giftCard1));

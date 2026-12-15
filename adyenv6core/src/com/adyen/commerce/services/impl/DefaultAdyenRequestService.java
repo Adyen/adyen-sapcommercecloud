@@ -359,9 +359,10 @@ public class DefaultAdyenRequestService implements AdyenRequestService {
     }
 
     /**
-     * Order for the remaining-amount payment. The persisted AdyenPartialPaymentOrderData carries only the
-     * balance-check pspReference (the /orders reference) and no orderData, so both values come from the
-     * order the Drop-in put into the place-order request.
+     * Order for the remaining-amount payment. The AdyenPartialPaymentOrderData passed in carries only the
+     * balance-check pspReference and no orderData (the stored record does keep the latest orderData, but not
+     * the PSP reference of the Adyen order), so both values come from the order the Drop-in put into the
+     * place-order request.
      *
      * @return the order, or null when the request has no complete order (a half-filled order is never returned)
      */
