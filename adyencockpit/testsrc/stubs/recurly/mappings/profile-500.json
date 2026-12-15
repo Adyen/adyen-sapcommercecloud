@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/(accounts|subscriptions)/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "500"
+      }
+    }
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "error": {
+        "type": "internal_server_error",
+        "message": "Stub: server error."
+      }
+    }
+  }
+}

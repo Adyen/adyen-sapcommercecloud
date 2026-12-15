@@ -1,0 +1,36 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v71/paymentMethods"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "paymentMethods": [
+        {
+          "name": "Credit Card",
+          "type": "scheme",
+          "brands": [
+            "visa",
+            "mc",
+            "amex"
+          ]
+        },
+        {
+          "name": "iDEAL",
+          "type": "ideal",
+          "issuers": [
+            {
+              "id": "1121",
+              "name": "Test Issuer"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

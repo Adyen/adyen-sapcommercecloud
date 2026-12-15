@@ -28,6 +28,7 @@ import com.adyen.commerce.facades.AdyenOrderFacade;
 import com.adyen.commerce.factory.AdyenPaymentInfoFactory;
 import com.adyen.commerce.populators.AdyenCheckoutModelPopulator;
 import com.adyen.commerce.services.AdyenCartRestorationService;
+import com.adyen.commerce.services.AdyenOrderOwnershipService;
 import com.adyen.commerce.services.AdyenPaymentMethodConfigService;
 import com.adyen.model.checkout.*;
 import com.adyen.model.recurring.Recurring;
@@ -182,6 +183,7 @@ public class DefaultAdyenCheckoutFacade implements AdyenCheckoutFacade {
     private AdyenInstallmentsConfigurationService adyenInstallmentsConfigurationService;
     private AdyenPaymentInfoFactory adyenPaymentInfoFactory;
     private AdyenCartRestorationService adyenCartRestorationService;
+    private AdyenOrderOwnershipService adyenOrderOwnershipService;
     private AdyenCheckoutModelPopulator adyenCheckoutModelPopulator;
     private AdyenPaymentMethodConfigService adyenPaymentMethodConfigService;
     private ExpressPaymentConfigConverter expressPaymentConfigConverter;
@@ -1553,6 +1555,11 @@ public class DefaultAdyenCheckoutFacade implements AdyenCheckoutFacade {
         if (orderModel == null) {
             throw new InvalidCartException("Order '" + orderCode + "' does not exist!");
         }
+        if (!isOrderOfCurrentShopper(orderModel)) {
+            // Same message as for a missing order, so a shopper cannot probe which codes exist
+            LOGGER.warn("Rejected access to order '{}': the order belongs to another shopper or store", orderCode);
+            throw new InvalidCartException("Order '" + orderCode + "' does not exist!");
+        }
 
         getSessionService().removeAttribute(SESSION_PENDING_ORDER_CODE);
         threeDSAuthorizationService.clear3DSSessionTokens();
@@ -1599,6 +1606,22 @@ public class DefaultAdyenCheckoutFacade implements AdyenCheckoutFacade {
         paymentMethodsCartData.setAdyenApplePayMerchantName(cartModel.getAdyenApplePayMerchantName());
         paymentMethodsCartData.setAdyenAmazonPayConfiguration(cartModel.getAdyenAmazonPayConfiguration());
         return paymentMethodsCartData;
+    }
+
+    protected boolean isOrderOfCurrentShopper(OrderModel order) {
+        final AdyenOrderOwnershipService ownershipService = getAdyenOrderOwnershipService();
+        if (ownershipService == null) {
+            throw new IllegalStateException("adyenOrderOwnershipService is not configured on " + getClass().getName());
+        }
+        return ownershipService.isOrderOfCurrentShopper(order);
+    }
+
+    public AdyenOrderOwnershipService getAdyenOrderOwnershipService() {
+        return adyenOrderOwnershipService;
+    }
+
+    public void setAdyenOrderOwnershipService(AdyenOrderOwnershipService adyenOrderOwnershipService) {
+        this.adyenOrderOwnershipService = adyenOrderOwnershipService;
     }
 
     public BaseStoreService getBaseStoreService() {

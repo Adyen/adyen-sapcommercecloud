@@ -7,6 +7,8 @@
  */
 package com.adyen.commerce.facades.impl;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,9 +21,13 @@ import static org.mockito.Mockito.when;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 import com.adyen.commerce.facades.AdyenCheckoutFacade;
+import com.adyen.model.checkout.CardDetails;
+import com.adyen.model.checkout.CheckoutPaymentMethod;
+import com.adyen.model.checkout.PayPalDetails;
 import com.adyen.model.checkout.PaymentRequest;
 import com.adyen.model.checkout.PaymentResponse;
 import com.adyen.v6.service.AdyenShopperIpResolverService;
@@ -34,6 +40,9 @@ import de.hybris.bootstrap.annotations.UnitTest;
 import de.hybris.platform.commerceservices.order.CommerceCartService;
 import de.hybris.platform.core.model.c2l.CurrencyModel;
 import de.hybris.platform.core.model.order.CartModel;
+import de.hybris.platform.core.model.product.ProductModel;
+import de.hybris.platform.order.CartFactory;
+import de.hybris.platform.product.ProductService;
 import de.hybris.platform.order.CartService;
 import de.hybris.platform.servicelayer.model.ModelService;
 import de.hybris.platform.servicelayer.user.UserService;
@@ -133,5 +142,81 @@ public class DefaultAdyenPayPalExpressCheckoutFacadeGuardTest
         facade.onPayPalCartSubmit(request, paymentRequest);
 
         verify(apiService).sendPaymentRequest(any(), any());
+    }
+
+    private static PaymentRequest payPalRequestWithTokens()
+    {
+        final PayPalDetails details = new PayPalDetails();
+        details.setStoredPaymentMethodId("9999-foreign-token");
+        details.setRecurringDetailReference("9999-foreign-alias");
+        return new PaymentRequest().reference("CART-1").paymentMethod(new CheckoutPaymentMethod(details));
+    }
+
+    private void assertSentWithoutToken() throws Exception
+    {
+        final ArgumentCaptor<PaymentRequest> sent = ArgumentCaptor.forClass(PaymentRequest.class);
+        verify(apiService).sendPaymentRequest(sent.capture(), any());
+        final PayPalDetails details = (PayPalDetails) sent.getValue().getPaymentMethod().getActualInstance();
+        assertNull(details.getStoredPaymentMethodId());
+        assertNull(details.getRecurringDetailReference());
+    }
+
+    @Test
+    public void theCartSubmitSendsNoStoredTokenEvenWhenTheShopperSuppliedOne() throws Exception
+    {
+        when(apiService.sendPaymentRequest(any(), any())).thenReturn(new PaymentResponse());
+
+        facade.onPayPalCartSubmit(request, payPalRequestWithTokens());
+
+        assertSentWithoutToken();
+    }
+
+    @Test
+    public void theOccPdpSubmitSendsNoStoredTokenEvenWhenTheShopperSuppliedOne() throws Exception
+    {
+        when(apiService.sendPaymentRequest(any(), any())).thenReturn(new PaymentResponse());
+
+        facade.onPayPalPDPSubmitOCC(request, payPalRequestWithTokens());
+
+        assertSentWithoutToken();
+    }
+
+    @Test
+    public void thePdpSubmitSendsNoStoredTokenEvenWhenTheShopperSuppliedOne() throws Exception
+    {
+        final CartFactory cartFactory = mock(CartFactory.class);
+        final ProductService productService = mock(ProductService.class);
+        facade.cartFactory = cartFactory;
+        facade.productService = productService;
+        when(cartFactory.createCart()).thenReturn(cart);
+        when(productService.getProductForCode("P1")).thenReturn(mock(ProductModel.class));
+        when(apiService.sendPaymentRequest(any(), any())).thenReturn(new PaymentResponse());
+
+        facade.onPayPalPDPSubmit(request, payPalRequestWithTokens(), "P1");
+
+        assertSentWithoutToken();
+    }
+
+    @Test
+    public void aSubmitWithoutAPaymentMethodStillGoesThrough() throws Exception
+    {
+        when(apiService.sendPaymentRequest(any(), any())).thenReturn(new PaymentResponse());
+
+        facade.onPayPalCartSubmit(request, paymentRequest);
+
+        verify(apiService).sendPaymentRequest(any(), any());
+    }
+
+    @Test
+    public void aNonPayPalPaymentMethodCarryingATokenIsRejectedBeforeAnythingIsSent() throws Exception
+    {
+        final CardDetails card = new CardDetails();
+        card.setStoredPaymentMethodId("9999-foreign-token");
+        final PaymentRequest shopperRequest = new PaymentRequest().paymentMethod(new CheckoutPaymentMethod(card));
+
+        assertThrows(IllegalArgumentException.class, () -> facade.onPayPalCartSubmit(request, shopperRequest));
+
+        verifyNoInteractions(apiService);
+        assertEquals("9999-foreign-token", card.getStoredPaymentMethodId());
     }
 }

@@ -1,0 +1,19 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/v3/merchants/[^/]+/webhooks"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "WH-STUB-1",
+      "type": "standard",
+      "active": true,
+      "url": "https://shop.example.com/hook"
+    }
+  }
+}
