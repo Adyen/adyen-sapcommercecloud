@@ -5,7 +5,7 @@ import { Observable, delay, of, throwError } from 'rxjs';
 
 import { BCard, BCodeSnippet, BInputField, BSecretField, BSelect, BSettingsForm, BSelectOption } from '../../bento';
 import { ApiError } from '../../core/api-error';
-import { SecretChange, UNTOUCHED } from '../../core/secret-change';
+import { SecretChange, UNTOUCHED, secretControl } from '../../core/secret-change';
 import { SettingsFormController } from '../../core/settings-form';
 import { HasUnsavedChanges } from '../../core/unsaved-changes.guard';
 
@@ -114,7 +114,7 @@ export class SettingsFormSection implements HasUnsavedChanges {
     merchantAccount: new FormControl('', { nonNullable: true }),
     captureMode: new FormControl('automatic', { nonNullable: true }),
     advanced: new FormGroup({ captureDelayHours: new FormControl('', { nonNullable: true }) }),
-    hmacKey: new FormControl<SecretChange>(UNTOUCHED, { nonNullable: true }),
+    hmacKey: secretControl(),
   });
 
   private stored: CheckoutValue = INITIAL;

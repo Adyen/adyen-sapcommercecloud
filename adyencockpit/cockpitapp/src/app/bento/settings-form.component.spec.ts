@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { map, of } from 'rxjs';
 
-import { SecretChange, UNTOUCHED } from '../core/secret-change';
+import { SecretChange, UNTOUCHED, secretControl } from '../core/secret-change';
 import { SettingsFormController } from '../core/settings-form';
 import { BInputField } from './input-field.component';
 import { BSecretField } from './secret-field.component';
@@ -42,7 +42,7 @@ class Host {
   readonly form = new FormGroup({
     merchantAccount: new FormControl('', { nonNullable: true }),
     advanced: new FormGroup({ delay: new FormControl('', { nonNullable: true }) }),
-    hmacKey: new FormControl<SecretChange>(UNTOUCHED, { nonNullable: true }),
+    hmacKey: secretControl(),
   });
   throwOnSave = false;
   readonly settings = new SettingsFormController<FormValue>({

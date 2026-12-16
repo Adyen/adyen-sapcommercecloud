@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of, throwError } from 'rxjs';
 
 import { ApiError } from './api-error';
+import { SESSION_ENDED_MESSAGE, isSessionEnded } from './api-error-handling';
 import {
   CredentialCheck,
   MerchantAccounts,
@@ -70,18 +71,6 @@ export function isRefusedUpFront(err: unknown): boolean {
   return err instanceof HttpErrorResponse && [400, 403, 409, 415, 422].includes(err.status) && serverMessage(err) !== null;
 }
 
-/**
- * An ended Backoffice session is answered with the login page. The browser follows that redirect and the
- * request then "succeeds" with HTML, which surfaces as a parse failure on a 200.
- */
-function isSessionEnded(err: HttpErrorResponse): boolean {
-  if (err.status === 401) {
-    return true;
-  }
-  const text = err.error && typeof err.error === 'object' && 'text' in err.error ? String((err.error as { text: unknown }).text) : '';
-  return err.status === 200 || text.trimStart().startsWith('<');
-}
-
 /** The `message` of the error envelope; the legacy `{ error }` string is still accepted. */
 function serverMessage(err: HttpErrorResponse): string | null {
   const body: unknown = err.error;
@@ -104,7 +93,7 @@ export function describeFailure(err: unknown): string {
       return message;
     }
     if (isSessionEnded(err)) {
-      return 'Your Backoffice session has ended. Reload the page and sign in again.';
+      return SESSION_ENDED_MESSAGE;
     }
     if (err.status === 0) {
       return 'The request did not reach SAP Commerce.';

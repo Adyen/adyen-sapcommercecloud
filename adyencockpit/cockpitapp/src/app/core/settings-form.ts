@@ -6,7 +6,7 @@ import { Observable, defer, take } from 'rxjs';
 import { BToastService } from '../bento/toast.service';
 import { ApiError } from './api-error';
 import { ConcurrentModificationError, isConcurrentModification, toApiError } from './api-error-handling';
-import { UNTOUCHED, isPlainObject, isSecretChange, toWireBody } from './secret-change';
+import { UNTOUCHED, isPlainObject, isSecretChange, isSecretControl, toWireBody } from './secret-change';
 
 export interface SettingsFormOptions<T, W = Record<string, unknown>> {
   /** The form the page renders; the controller reads and writes its values. */
@@ -85,14 +85,18 @@ export class SettingsFormController<T, W = Record<string, unknown>> {
     const loaded = this.loaded();
     return loaded !== null && !valuesEqual(this.current(), loaded);
   });
-  readonly canSave = computed(() => this.dirty() && !this.pending() && !this.loading());
+  /** Whether the form is valid apart from the `server` errors this controller sets on fields itself. */
+  private readonly valid = signal(true);
+  readonly canSave = computed(() => this.dirty() && this.valid() && !this.pending() && !this.loading());
 
   constructor(private readonly options: SettingsFormOptions<T, W>) {
     this.form = options.form;
     this.current.set(this.snapshot());
+    this.refreshValidity();
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.current.set(this.snapshot());
     });
+    this.form.statusChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refreshValidity());
   }
 
   hasUnsavedChanges(): boolean {
@@ -199,6 +203,7 @@ export class SettingsFormController<T, W = Record<string, unknown>> {
     this.form.enable({ emitEvent: false });
     this.disabledBefore.forEach((control) => control.disable({ emitEvent: false }));
     this.disabledBefore = [];
+    this.refreshValidity();
   }
 
   private fail(error: ApiError): void {
@@ -245,6 +250,8 @@ export class SettingsFormController<T, W = Record<string, unknown>> {
   private adopt(value: T): void {
     this.clearFieldErrors();
     this.form.reset(withoutPendingSecrets(value) as never);
+    this.restoreSecretControls();
+    this.refreshValidity();
     const snapshot = this.snapshot();
     this.loaded.set(snapshot);
     this.current.set(snapshot);
@@ -252,7 +259,53 @@ export class SettingsFormController<T, W = Record<string, unknown>> {
     this.form.markAsUntouched();
   }
 
-  private snapshot(): T {
-    return structuredClone(this.form.getRawValue()) as T;
+  /** A secret control is one marked with `markSecretControl` (or one that holds a secret change right now). */
+  protected isSecret(control: AbstractControl): boolean {
+    return isSecretControl(control) || isSecretChange(control.value);
+  }
+
+  /** A reset with a value that lacks the secret leaves a nullable control null; a secret control always rests at untouched. */
+  protected restoreSecretControls(control: AbstractControl = this.form): void {
+    if (control instanceof FormGroup || control instanceof FormArray) {
+      Object.values(control.controls).forEach((child) => this.restoreSecretControls(child));
+    } else if (isSecretControl(control) && !isSecretChange(control.value)) {
+      control.setValue(UNTOUCHED, { emitEvent: false });
+    }
+  }
+
+  /** Valid if no enabled control has an error other than the server's, and none is still validating; server errors are retired by the next edit. */
+  protected refreshValidity(): void {
+    if (this.lockedOut) {
+      return;
+    }
+    const check = (control: AbstractControl): boolean => {
+      if (control.disabled) {
+        return true;
+      }
+      if (control.pending) {
+        return false;
+      }
+      const { server: _server, ...errors } = control.errors ?? {};
+      if (Object.keys(errors).length > 0) {
+        return false;
+      }
+      return control instanceof FormGroup || control instanceof FormArray ? Object.values(control.controls).every(check) : true;
+    };
+    this.valid.set(check(this.form));
+  }
+
+  /** The form value; a secret control that holds anything but a well-formed change counts as untouched, never as null. */
+  protected snapshot(): T {
+    const read = (control: AbstractControl): unknown => {
+      if (control instanceof FormGroup) {
+        return Object.fromEntries(Object.entries(control.controls).map(([key, child]) => [key, read(child)]));
+      }
+      if (control instanceof FormArray) {
+        return control.controls.map(read);
+      }
+      const value = structuredClone(control.getRawValue());
+      return isSecretControl(control) && !isSecretChange(value) ? { ...UNTOUCHED } : value;
+    };
+    return read(this.form) as T;
   }
 }
