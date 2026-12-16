@@ -1,13 +1,18 @@
-// Every value in the partials below resolves to an Adyen Bento token, and every class name matches
-// the one Customer Area uses, so a component can be compared with the original in the inspector.
-// When Adyen changes a value, re-extract the token layer and the cockpit follows.
-@use 'bento-tokens';
+// Every value in the partials below resolves to an Adyen Bento token (`--b-*`) from the published
+// @adyen/bento-design-tokens package (MIT), pinned in package.json. Only the light theme is loaded.
+// When Adyen changes a value, bump the package version and the cockpit follows. The bundled CSS
+// carries the token values, so the build copies the package's MIT notice to licenses/ (angular.json);
+// Angular's 3rdpartylicenses.txt lists JavaScript dependencies only.
+@use '@adyen/bento-design-tokens/dist/css/bento/variables';
 @use 'bento/typography';
 @use 'bento/button';
 @use 'bento/form';
 @use 'bento/display';
 @use 'bento/data-grid';
 @use 'bento/overlay';
+@use 'bento/drawer';
+@use 'bento/feedback';
+@use 'bento/diff-json';
 @use 'bento/shell';
 
 *,

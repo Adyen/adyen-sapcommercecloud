@@ -1,0 +1,84 @@
+@use 'mixins' as m;
+
+// --- toast ---------------------------------------------------------------------------------------
+// The region is a popover so it stays in the top layer above any open dialog; the fixed position
+// is the fallback where popovers are missing.
+.b-toast-region {
+  position: fixed;
+  inset: auto var(--b-spacer-090) var(--b-spacer-090) auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--b-spacer-040);
+  width: min(420px, calc(100vw - var(--b-spacer-120)));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  z-index: 1000;
+
+  &:empty { display: none; }
+}
+
+.b-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--b-spacer-040);
+  padding: var(--b-spacer-050) var(--b-spacer-060);
+  border-left: var(--b-border-width-attention) solid var(--b-color-outline-secondary);
+  border-radius: var(--b-border-radius-m);
+  background: var(--b-color-background-modal);
+  color: var(--b-color-label-primary);
+  box-shadow: var(--b-shadow-high);
+
+  &__icon { display: inline-flex; flex-shrink: 0; }
+  &__message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  &__action, &__dismiss { flex-shrink: 0; }
+
+  &--success { border-left-color: var(--b-color-outline-success); .b-toast__icon { color: var(--b-color-label-success); } }
+  &--error   { border-left-color: var(--b-color-outline-critical); .b-toast__icon { color: var(--b-color-label-critical); } }
+  &--warning { border-left-color: var(--b-color-background-warning-strong); .b-toast__icon { color: var(--b-color-label-warning); } }
+  &--info    { border-left-color: var(--b-color-outline-primary-active); .b-toast__icon { color: var(--b-color-label-highlight); } }
+}
+
+// --- skeleton ------------------------------------------------------------------------------------
+.b-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--b-spacer-030);
+
+  &__label { @include m.visually-hidden; }
+
+  &__shape {
+    display: block;
+    width: 100%;
+    height: var(--b-spacer-050);
+    border-radius: var(--b-border-radius-s);
+    background: linear-gradient(
+      90deg,
+      var(--b-color-background-tertiary) 25%,
+      var(--b-color-background-secondary) 50%,
+      var(--b-color-background-tertiary) 75%
+    );
+    background-size: 200% 100%;
+    animation: b-skeleton-shimmer 1.6s var(--b-animation-easing-linear) infinite;
+  }
+
+  &--block &__shape { height: var(--b-spacer-120); }
+
+  &--circle { display: inline-flex; }
+  &--circle &__shape {
+    width: var(--b-spacer-110);
+    height: var(--b-spacer-110);
+    border-radius: 50%;
+  }
+}
+
+@keyframes b-skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .b-skeleton__shape { animation: none; }
+}

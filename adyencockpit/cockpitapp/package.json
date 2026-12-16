@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "build": "ng build --configuration production",
-    "start": "ng serve"
+    "start": "ng serve",
+    "test": "ng test --watch=false"
   },
   "dependencies": {
+    "@adyen/bento-design-tokens": "2.13.0",
     "@angular/common": "^21.2.0",
     "@angular/compiler": "^21.2.0",
     "@angular/core": "^21.2.0",
@@ -20,6 +22,8 @@
     "@angular/build": "^21.2.0",
     "@angular/cli": "^21.2.0",
     "@angular/compiler-cli": "^21.2.0",
-    "typescript": "~5.9.0"
+    "jsdom": "^29.1.1",
+    "typescript": "~5.9.0",
+    "vitest": "^4.1.12"
   }
 }

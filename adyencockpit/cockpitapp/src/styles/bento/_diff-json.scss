@@ -1,0 +1,92 @@
+@use 'mixins' as m;
+
+// --- diff view -----------------------------------------------------------------------------------
+.b-diff-view {
+  display: block;
+
+  &__empty { margin: 0; color: var(--b-color-label-secondary); }
+
+  &__list { margin: 0; padding: 0; list-style: none; }
+
+  &__row {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) 2fr;
+    gap: var(--b-spacer-060);
+    padding: var(--b-spacer-050) 0;
+    border-bottom: var(--b-border-width-s) solid var(--b-color-separator-primary);
+  }
+
+  &__name { display: flex; flex-direction: column; gap: var(--b-spacer-010); min-width: 0; }
+  &__field { color: var(--b-color-label-secondary); font-family: var(--b-text-body-font-family-secondary); }
+
+  &__values { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--b-spacer-040); min-width: 0; }
+  &__value { overflow-wrap: anywhere; }
+  &__value--muted { color: var(--b-color-label-secondary); font-style: italic; }
+  &__value--before { color: var(--b-color-label-secondary); text-decoration: line-through; }
+  &__value--muted.b-diff-view__value--before { text-decoration: none; }
+  &__side { @include m.visually-hidden; }
+  &__arrow { color: var(--b-color-label-tertiary); }
+
+  &__fingerprints { font-family: var(--b-text-body-font-family-secondary); }
+
+  &__kind {
+    padding: 0 var(--b-spacer-030);
+    border-radius: var(--b-border-radius-s);
+    background: var(--b-color-background-secondary);
+    color: var(--b-color-label-secondary);
+    font-size: var(--b-text-caption-font-size);
+  }
+
+  &__row--added &__kind   { background: var(--b-color-background-success-weak); color: var(--b-color-label-on-background-success-weak); }
+  &__row--removed &__kind { background: var(--b-color-background-critical-weak); color: var(--b-color-label-on-background-critical-weak); }
+  &__row--changed &__kind { background: var(--b-color-background-warning-weak); color: var(--b-color-label-on-background-warning-weak); }
+}
+
+// --- json viewer ---------------------------------------------------------------------------------
+.b-json-viewer {
+  &__tools { display: inline-flex; gap: var(--b-spacer-020); }
+
+  &__notice {
+    margin: 0;
+    padding: var(--b-spacer-030) var(--b-spacer-060);
+    background: var(--b-color-background-warning-weak);
+    color: var(--b-color-label-on-background-warning-weak);
+  }
+
+  &__tree { display: flex; flex-direction: column; white-space: normal; }
+
+  &__line {
+    display: flex;
+    align-items: baseline;
+    padding-inline-start: calc(var(--b-json-depth, 0) * var(--b-spacer-060));
+    white-space: pre;
+  }
+
+  &__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--b-spacer-060);
+    height: var(--b-spacer-060);
+    margin: 0 var(--b-spacer-010) 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--b-border-radius-s);
+    background: transparent;
+    color: var(--b-color-label-secondary);
+    cursor: pointer;
+
+    &:hover { background: var(--b-color-background-tertiary-hover); }
+    &:focus-visible { @include m.focus-ring; }
+  }
+
+  &__spacer { display: inline-block; width: var(--b-spacer-060); margin-right: var(--b-spacer-010); flex-shrink: 0; }
+
+  &__key { color: var(--b-color-label-highlight); }
+  &__punct { color: var(--b-color-label-secondary); }
+  &__summary { margin-left: var(--b-spacer-030); color: var(--b-color-label-tertiary); }
+  &__value--string { color: var(--b-color-label-success); }
+  &__value--number, &__value--boolean { color: var(--b-color-label-warning); }
+  &__value--null, &__value--empty { color: var(--b-color-label-tertiary); }
+  &__value--masked { color: var(--b-color-label-critical); font-style: italic; }
+}

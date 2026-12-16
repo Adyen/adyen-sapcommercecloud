@@ -1,0 +1,61 @@
+@use 'mixins' as m;
+
+// --- drawer --------------------------------------------------------------------------------------
+// A modal dialog docked to the right edge. The page slides in unless the user asks for less motion.
+.b-drawer {
+  width: 100%;
+  height: 100vh;
+  max-height: 100vh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: var(--b-color-background-modal);
+  color: var(--b-color-label-primary);
+  box-shadow: var(--b-shadow-high);
+  overflow: visible;
+
+  &--medium { max-width: 480px; }
+  &--large  { max-width: 720px; }
+
+  &[open] { animation: b-drawer-slide-in var(--b-animation-duration-moderate) var(--b-animation-easing-enter); }
+
+  &::backdrop { background: color-mix(in srgb, var(--b-color-support-overlay) 50%, transparent); }
+
+  &__page { display: flex; flex-direction: column; height: 100%; }
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--b-spacer-060);
+    padding: var(--b-spacer-070) var(--b-spacer-090);
+    border-bottom: var(--b-border-width-s) solid var(--b-color-separator-primary);
+  }
+
+  &__heading { min-width: 0; }
+  &__subtitle { margin: var(--b-spacer-010) 0 0; color: var(--b-color-label-secondary); }
+  &__close-button { flex-shrink: 0; }
+
+  &__content {
+    flex: 1;
+    padding: var(--b-spacer-070) var(--b-spacer-090);
+    overflow: auto;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--b-spacer-040);
+    padding: var(--b-spacer-070) var(--b-spacer-090);
+    border-top: var(--b-border-width-s) solid var(--b-color-separator-primary);
+  }
+}
+
+@keyframes b-drawer-slide-in {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .b-drawer[open] { animation: none; }
+}

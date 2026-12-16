@@ -1,3 +1,5 @@
+@use 'mixins' as m;
+
 // A real <table> styled as Bento's data grid. Bento's own grid is div-based for virtualisation and
 // column resizing; a semantic table gives the same look for the row counts a cockpit shows, with
 // table semantics for assistive technology at no cost.
@@ -59,5 +61,92 @@
     padding: var(--b-spacer-100) var(--b-spacer-080);
     text-align: center;
     color: var(--b-color-label-secondary);
+  }
+
+  &__table--busy { opacity: 0.5; transition: opacity 0.15s; }
+
+  &__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--b-spacer-020);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover { color: var(--b-color-label-primary-hover); }
+    &:focus-visible { @include m.focus-ring; border-radius: var(--b-border-radius-s); }
+  }
+
+  &__sort-indicator {
+    display: inline-flex;
+    width: 14px;
+    height: 14px;
+  }
+
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--b-spacer-040);
+    padding: var(--b-spacer-040) 15px;
+  }
+
+  &__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--b-spacer-020);
+    padding: var(--b-spacer-010) var(--b-spacer-020) var(--b-spacer-010) var(--b-spacer-040);
+    border: var(--b-border-width-s) solid var(--b-color-separator-primary);
+    border-radius: var(--b-border-radius-l);
+    background: var(--b-color-background-primary);
+    color: var(--b-color-label-primary);
+  }
+
+  &__chip-remove {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--b-spacer-010);
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--b-color-label-secondary);
+    cursor: pointer;
+
+    &:hover { color: var(--b-color-label-primary); background: var(--b-color-background-primary-hover); }
+    &:focus-visible { @include m.focus-ring; }
+  }
+
+  &__error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--b-spacer-060);
+    padding: var(--b-spacer-060) var(--b-spacer-080);
+    color: var(--b-color-label-critical);
+  }
+
+  &__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--b-spacer-060);
+    padding: var(--b-spacer-040) 15px;
+    border-top: var(--b-border-width-s) solid var(--b-color-separator-primary);
+    color: var(--b-color-label-secondary);
+  }
+
+  &__page-size {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--b-spacer-040);
+  }
+
+  &__pager {
+    display: inline-flex;
+    gap: var(--b-spacer-040);
   }
 }
