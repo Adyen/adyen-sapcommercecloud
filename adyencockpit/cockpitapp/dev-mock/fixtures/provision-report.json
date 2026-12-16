@@ -1,0 +1,9 @@
+{
+  "complete": true,
+  "steps": [
+    { "name": "credential", "done": true, "detail": "Created an API credential for the storefront." },
+    { "name": "allowedOrigin", "done": true, "detail": "Added the storefront origin as an allowed origin." },
+    { "name": "webhook", "done": true, "detail": "Created the standard webhook." },
+    { "name": "hmac", "done": true, "detail": "Generated an HMAC key for the webhook." }
+  ]
+}

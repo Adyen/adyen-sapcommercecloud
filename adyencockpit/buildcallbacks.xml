@@ -43,6 +43,15 @@
       Builds the cockpit application with the Node that ships with the platform, so the result does not
       depend on what happens to be installed on the machine running the build. Set
       adyencockpit.spa.build.skip=true to assemble from resources/webapp instead.
+
+      When the npm build runs, it sets the property adyencockpit_spa_built. The fragment packages the
+      Angular output only if that property is set, so a skipped build never ships a dist/ left over from
+      an earlier run (dist/ survives "ant clean all"). The directory itself is never deleted.
+
+      adyencockpit.spa.build.strict=true (CI) turns all three fallbacks into a build failure: a missing
+      package.json, skip=true, or no Angular output after the build would otherwise package the placeholder
+      page without a warning.
+      A failing npm command fails the build in either mode (invokeNpm runs with failonerror=true).
     -->
     <macrodef name="adyencockpit_build_spa">
         <sequential>
@@ -57,8 +66,15 @@
                     <echo level="info" message="adyencockpit: building the cockpit application..."/>
                     <invokeNpm path="${adyencockpit_spa_home}" arguments="ci --no-audit --no-fund"/>
                     <invokeNpm path="${adyencockpit_spa_home}" arguments="run build"/>
+                    <property name="adyencockpit_spa_built" value="true"/>
                 </then>
                 <else>
+                    <if>
+                        <istrue value="${adyencockpit.spa.build.strict}"/>
+                        <then>
+                            <fail message="adyencockpit: the application build is required (adyencockpit.spa.build.strict=true) but ${adyencockpit_spa_home}/package.json is missing or adyencockpit.spa.build.skip=true. Refusing to package the placeholder from resources/webapp."/>
+                        </then>
+                    </if>
                     <echo level="info"
                           message="adyencockpit: no application project found or the build is skipped; the fragment will carry resources/webapp."/>
                 </else>
@@ -72,13 +88,30 @@
             <mkdir dir="${adyencockpit_staging}/META-INF/resources/adyencockpit"/>
             <copy file="${adyencockpit_web_fragment_file}" todir="${adyencockpit_staging}/META-INF"/>
             <if>
-                <available file="${adyencockpit_spa_dist}" type="dir"/>
+                <and>
+                    <isset property="adyencockpit_spa_built"/>
+                    <available file="${adyencockpit_spa_dist}" type="dir"/>
+                </and>
                 <then>
                     <copy todir="${adyencockpit_staging}/META-INF/resources/adyencockpit">
                         <fileset dir="${adyencockpit_spa_dist}"/>
                     </copy>
                 </then>
                 <else>
+                    <if>
+                        <istrue value="${adyencockpit.spa.build.strict}"/>
+                        <then>
+                            <!-- Second line of defence: adyencockpit_build_spa already fails in strict mode when npm did not run. -->
+                            <fail unless="adyencockpit_spa_built" message="adyencockpit: the application build did not run in this build (adyencockpit.spa.build.strict=true), so no Angular output is packaged. Refusing to package the placeholder from resources/webapp."/>
+                            <fail message="adyencockpit: no Angular output at ${adyencockpit_spa_dist} (adyencockpit.spa.build.strict=true). Refusing to package the placeholder from resources/webapp."/>
+                        </then>
+                    </if>
+                    <if>
+                        <available file="${adyencockpit_spa_dist}" type="dir"/>
+                        <then>
+                            <echo level="info" message="adyencockpit: ignoring ${adyencockpit_spa_dist}; it was not produced by this build."/>
+                        </then>
+                    </if>
                     <copy todir="${adyencockpit_staging}/META-INF/resources/adyencockpit">
                         <fileset dir="${ext.adyencockpit.path}/resources/webapp"/>
                     </copy>

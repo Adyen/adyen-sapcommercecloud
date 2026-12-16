@@ -6,7 +6,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { map, of } from 'rxjs';
 
 import { SecretChange, UNTOUCHED, secretControl } from '../core/secret-change';
-import { SettingsFormController } from '../core/settings-form';
+import { SettingsFormController, SettingsFormFrame } from '../core/settings-form';
 import { BInputField } from './input-field.component';
 import { BSecretField } from './secret-field.component';
 import { BSettingsForm } from './settings-form.component';
@@ -423,5 +423,38 @@ describe('settings form with a date control', () => {
 
     form.controls.validFrom.setValue(new Date('2026-01-01T00:00:00Z'));
     expect(settings.hasUnsavedChanges()).toBe(false);
+  });
+});
+
+interface Account {
+  merchantAccount: string;
+}
+
+// strictTemplates checks the binding below: a controller with a specific write type must fit the frame's input.
+@Component({
+  imports: [ReactiveFormsModule, BSettingsForm],
+  template: `
+    <form [formGroup]="form">
+      <b-settings-form [controller]="settings" />
+    </form>
+  `,
+})
+class TypedHost {
+  readonly form = new FormGroup({ merchantAccount: new FormControl('', { nonNullable: true }) });
+  readonly settings = new SettingsFormController<Account, Account>({
+    form: this.form,
+    load: () => of({ merchantAccount: 'AcmeShop' }),
+    save: (body) => of(body),
+  });
+}
+
+describe('settings form typing', () => {
+  it('accepts a controller with a specific value type and write type', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(TypedHost);
+    const frame: SettingsFormFrame = fixture.componentInstance.settings;
+    fixture.detectChanges();
+    expect(frame.canSave()).toBe(false);
+    expect(fixture.nativeElement.querySelector('b-settings-form')).not.toBeNull();
   });
 });

@@ -72,6 +72,7 @@ interface FilterChip { id: string; key: string; value: string; label: string; }
 
 // The grid cannot pass its row type down to a template declared in the consumer, so the row is
 // typed loosely here and the consumer's template reads the fields it knows are there.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the consumer's row type is unknown to the grid (see above)
 export interface BCellContext { $implicit: any; value: unknown; }
 
 /** A custom cell: <ng-template bCell="status" let-row>…</ng-template>. */
@@ -80,7 +81,7 @@ export class BCell {
   readonly bCell = input.required<string>();
   readonly template = inject<TemplateRef<BCellContext>>(TemplateRef);
 
-  static ngTemplateContextGuard(_dir: BCell, ctx: unknown): ctx is BCellContext {
+  static ngTemplateContextGuard(_dir: BCell, _ctx: unknown): _ctx is BCellContext {
     return true;
   }
 }

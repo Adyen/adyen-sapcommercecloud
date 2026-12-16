@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 
 import { formatTimestamp } from '../core/format';
-import { SettingsFormController } from '../core/settings-form';
+import { SettingsFormFrame } from '../core/settings-form';
 import { BAlert } from './alert.component';
 import { BButton } from './button.component';
 
@@ -70,8 +70,8 @@ import { BButton } from './button.component';
   `,
 })
 export class BSettingsForm {
-  // Any value type: the frame only reads state, never the settings themselves.
-  readonly controller = input.required<SettingsFormController<any, any>>();
+  // The frame depends only on the read-only view of the controller, so any value type T and write type W fit.
+  readonly controller = input.required<SettingsFormFrame>();
   readonly saveLabel = input('Save');
   readonly cancelLabel = input('Cancel');
   readonly reloadLabel = input('Reload');

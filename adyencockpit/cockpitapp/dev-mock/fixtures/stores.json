@@ -1,0 +1,32 @@
+{
+  "notificationPath": "/adyenv6notificationv2/adyen/v6/notification/{site}/json",
+  "stores": [
+    {
+      "uid": "demo-store-connected",
+      "name": "Demo Store (connected)",
+      "testMode": true,
+      "merchantAccount": "DemoMerchantECOM",
+      "hasManagementKey": true,
+      "hasCheckoutKey": true,
+      "hasClientKey": true,
+      "hasWebhookCredentials": true,
+      "hasHmacKey": true,
+      "sites": [{ "uid": "demo-site", "name": "Demo Site" }]
+    },
+    {
+      "uid": "demo-store-new",
+      "name": "Demo Store (not connected)",
+      "testMode": true,
+      "merchantAccount": null,
+      "hasManagementKey": false,
+      "hasCheckoutKey": false,
+      "hasClientKey": false,
+      "hasWebhookCredentials": false,
+      "hasHmacKey": false,
+      "sites": [
+        { "uid": "demo-site-a", "name": "Demo Site A" },
+        { "uid": "demo-site-b", "name": "Demo Site B" }
+      ]
+    }
+  ]
+}

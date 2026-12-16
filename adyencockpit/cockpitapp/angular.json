@@ -36,6 +36,23 @@
           },
           "defaultConfiguration": "production"
         },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "servePath": "/backoffice/adyencockpit/",
+            "proxyConfig": "proxy.conf.mjs"
+          },
+          "configurations": {
+            "development": {
+              "buildTarget": "adyencockpit:build:development"
+            },
+            "mock": {
+              "buildTarget": "adyencockpit:build:development",
+              "proxyConfig": "proxy.mock.conf.mjs"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
@@ -44,8 +61,19 @@
             "buildTarget": "::development",
             "setupFiles": ["src/app/core/testing/test-setup.ts"]
           }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"],
+            "maxWarnings": 0
+          }
         }
       }
     }
+  },
+  "cli": {
+    "analytics": false,
+    "schematicCollections": ["angular-eslint"]
   }
 }
