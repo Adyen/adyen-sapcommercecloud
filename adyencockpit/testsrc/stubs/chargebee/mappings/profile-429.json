@@ -1,0 +1,25 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/api/v2/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "429"
+      }
+    }
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "Content-Type": "application/json",
+      "Retry-After": "2"
+    },
+    "jsonBody": {
+      "message": "Stub rate_limit.",
+      "type": "rate_limit",
+      "api_error_code": "api_request_limit_exceeded",
+      "http_status_code": 429
+    }
+  }
+}

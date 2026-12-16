@@ -1,0 +1,16 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/v3/merchants/[^/]+/webhooks/[^/]+/generateHmac"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "hmacKey": "stub-hmac-placeholder"
+    }
+  }
+}

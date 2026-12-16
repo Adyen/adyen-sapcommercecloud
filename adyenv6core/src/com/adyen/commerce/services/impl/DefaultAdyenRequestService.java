@@ -329,6 +329,8 @@ public class DefaultAdyenRequestService implements AdyenRequestService {
 
         if (partialPaymentOrderData != null) {
             builder.amount(partialPaymentOrderData.getRemainingAmount(), partialPaymentOrderData.getCurrency().getIsocode());
+            // Attach the Adyen order, otherwise Adyen treats this payment as standalone and leaves the order open
+            builder.order(resolvePartialPaymentOrder(originPaymentsRequest));
         }
 
         // Set return URL
@@ -356,6 +358,28 @@ public class DefaultAdyenRequestService implements AdyenRequestService {
         return paymentRequest;
     }
 
+    /**
+     * Order for the remaining-amount payment. The AdyenPartialPaymentOrderData passed in carries only the
+     * balance-check pspReference and no orderData (the stored record does keep the latest orderData, but not
+     * the PSP reference of the Adyen order), so both values come from the order the Drop-in put into the
+     * place-order request.
+     *
+     * @return the order, or null when the request has no complete order (a half-filled order is never returned)
+     */
+    protected EncryptedOrderData resolvePartialPaymentOrder(PaymentRequest originPaymentsRequest) {
+        EncryptedOrderData order = originPaymentsRequest != null ? originPaymentsRequest.getOrder() : null;
+        if (order == null || StringUtils.isEmpty(order.getPspReference()) || StringUtils.isEmpty(order.getOrderData())) {
+            LOG.warn("Remaining-amount payment has no complete Adyen order (pspReference/orderData); sending it without the order");
+            return null;
+        }
+        return new EncryptedOrderData().pspReference(order.getPspReference()).orderData(order.getOrderData());
+    }
+
+    /**
+     * Builds the request for the gift card leg of a partial payment.
+     * {@code originPaymentsRequest.getReference()} is used as is and must therefore already be server-controlled:
+     * it ends up as the merchant reference that later selects the order on the additional-details call.
+     */
     protected PaymentRequest buildPartialPaymentRequest(String merchantAccount, CartData cartData,
                                                       PaymentRequest originPaymentsRequest, RequestInfo requestInfo,
                                                       CustomerModel customerModel, java.math.BigDecimal customAmount, String currency) {

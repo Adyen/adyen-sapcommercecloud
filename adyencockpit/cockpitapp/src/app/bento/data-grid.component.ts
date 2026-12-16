@@ -10,6 +10,7 @@ import {
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 
 import { ListQuery, SortDirection, clearFilters, toPage, toggleSort, withoutFilter } from '../core/list-query';
@@ -303,7 +304,7 @@ export class BDataGrid<T> {
     return {
       summary: text.pageOnly.replace('{page}', String(number)),
       pageSize: size,
-      canPrevious: number > 1 && (number === 2 || this.cursors.has(number - 1)),
+      canPrevious: number > 1 && (number === 2 || this.cursors().has(number - 1)),
       canNext: !!page.next,
       showPageSize: sizes.length > 0 && (!!page.next || number > 1 || nonDefaultSize),
     };
@@ -313,7 +314,7 @@ export class BDataGrid<T> {
    * The cursor that loaded each page of the current sort and filters, for walking back through a
    * listing that only knows `next`. Page 1 needs none. Forgotten when sort, filters or page size change.
    */
-  private readonly cursors = new Map<number, string>();
+  private readonly cursors = signal<ReadonlyMap<number, string>>(new Map());
   private cursorScope = '';
 
   constructor() {
@@ -322,10 +323,10 @@ export class BDataGrid<T> {
       const scope = JSON.stringify([sort ?? [], filters ?? {}, pageSize ?? null]);
       if (scope !== this.cursorScope) {
         this.cursorScope = scope;
-        this.cursors.clear();
+        this.cursors.set(new Map());
       }
       if (next && pageNumber) {
-        this.cursors.set(pageNumber, next);
+        this.cursors.update((known) => new Map(known).set(pageNumber, next));
       }
     });
   }
@@ -355,7 +356,9 @@ export class BDataGrid<T> {
     const page = this.page();
     if (page) {
       if (page.next) {
-        this.cursors.set(this.currentPage() + 1, page.next);
+        const target = this.currentPage() + 1;
+        const cursor = page.next;
+        this.cursors.update((known) => new Map(known).set(target, cursor));
       }
       this.queryChange.emit(toPage(this.query(), this.currentPage() + 1, page.next));
     }
@@ -363,7 +366,7 @@ export class BDataGrid<T> {
 
   protected previousPage(): void {
     const target = this.currentPage() - 1;
-    const cursor = this.cursors.get(target);
+    const cursor = this.cursors().get(target);
     // Without a total the listing is walked by cursor, so going back means replaying the cursor
     // that loaded the earlier page; page 1 has none.
     this.queryChange.emit(toPage(this.query(), target, target > 1 ? cursor : undefined));

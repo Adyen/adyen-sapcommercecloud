@@ -100,7 +100,7 @@ public class DefaultCockpitRouteRegistry implements CockpitRouteRegistry, Applic
 	}
 
 	/** A literal segment earlier in the path wins over a variable there. */
-	private static boolean beats(final int[] score, final int[] other)
+	protected boolean beats(final int[] score, final int[] other)
 	{
 		for (int i = 0; i < score.length; i++)
 		{
@@ -110,6 +110,11 @@ public class DefaultCockpitRouteRegistry implements CockpitRouteRegistry, Applic
 			}
 		}
 		return false;
+	}
+
+	protected CockpitRouteRules getRules()
+	{
+		return rules;
 	}
 
 	protected List<CockpitRoute> routes()
@@ -130,12 +135,13 @@ public class DefaultCockpitRouteRegistry implements CockpitRouteRegistry, Applic
 		return result;
 	}
 
-	private List<CockpitRoute> collect()
+	protected List<CockpitRoute> collect()
 	{
 		final Collection<? extends CockpitRoute> candidates = fixedRoutes != null ? fixedRoutes
-				: BeanFactoryUtils.beansOfTypeIncludingAncestors(applicationContext, CockpitRoute.class).values();
+				: BeanFactoryUtils
+						.beansOfTypeIncludingAncestors(applicationContext, CockpitRoute.class, true, false).values();
 		final List<CockpitRoute> all = new ArrayList<>(candidates);
-		final Map<CockpitRoute, List<String>> broken = rules.check(all);
+		final Map<CockpitRoute, List<String>> broken = getRules().check(all);
 		for (final List<String> problems : broken.values())
 		{
 			for (final String problem : problems)

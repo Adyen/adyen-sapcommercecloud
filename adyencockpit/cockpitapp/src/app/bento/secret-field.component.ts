@@ -50,7 +50,7 @@ export type { SecretChange } from '../core/secret-change';
           <div class="b-input-field__input-box">
             <input class="b-input-field__input"
                    [id]="inputId"
-                   [type]="revealed() ? 'text' : 'password'"
+                   [type]="revealed() && !isDisabled() ? 'text' : 'password'"
                    [value]="typed()"
                    autocomplete="off"
                    data-1p-ignore
@@ -68,8 +68,8 @@ export type { SecretChange } from '../core/secret-change';
         </div>
         <div class="b-secret-field__actions">
           <button bButton type="button" variant="tertiary" [condensed]="true"
-                  [attr.aria-pressed]="revealed()" (click)="revealed.set(!revealed())">{{ revealed() ? 'Hide' : 'Show' }}</button>
-          <button bButton type="button" variant="secondary" [condensed]="true" (click)="cancelEdit()">Cancel</button>
+                  [attr.aria-pressed]="revealed()" [disabled]="isDisabled()" (click)="revealed.set(!revealed())">{{ revealed() ? 'Hide' : 'Show' }}</button>
+          <button bButton type="button" variant="secondary" [condensed]="true" [disabled]="isDisabled()" (click)="cancelEdit()">Cancel</button>
         </div>
       </div>
     } @else if (value().kind !== 'remove') {
@@ -142,6 +142,14 @@ export class BSecretField extends BFormControl<SecretChange> {
     }
     return parts.join(' · ');
   });
+
+  /** A locked form must not leave a revealed secret in plaintext on the page. */
+  override setDisabledState(disabled: boolean): void {
+    super.setDisabledState(disabled);
+    if (disabled) {
+      this.revealed.set(false);
+    }
+  }
 
   protected emptyValue(): SecretChange {
     return UNTOUCHED;

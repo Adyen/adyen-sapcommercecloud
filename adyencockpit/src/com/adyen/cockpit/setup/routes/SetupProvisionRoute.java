@@ -8,7 +8,7 @@ import com.adyen.cockpit.api.CockpitApiException;
 import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.ErrorCode;
-import com.adyen.cockpit.setup.ProvisioningInProgressException;
+import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.dto.ProvisionReport;
 import com.adyen.cockpit.setup.dto.SetupRequests;
 
@@ -44,10 +44,9 @@ public class SetupProvisionRoute extends AbstractSetupRoute
 		{
 			report = setup().provision(store, body);
 		}
-		catch (final ProvisioningInProgressException e)
+		catch (final CockpitLockHeldException e)
 		{
-			throw new CockpitApiException(ErrorCode.OPERATION_IN_PROGRESS,
-					"Credentials are already being created for this store. Wait for that run to finish.");
+			throw operationInProgress(e);
 		}
 		final Map<String, Object> result = new LinkedHashMap<>();
 		result.put("report", report);

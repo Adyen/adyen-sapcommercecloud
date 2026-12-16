@@ -177,4 +177,21 @@ describe('BSecretField', () => {
     expect(button('Replace')!.disabled).toBe(true);
     expect(button('Remove')!.disabled).toBe(true);
   });
+
+  it('keeps Show, Hide and Cancel disabled while the form is locked, so a typed secret survives a failed save', async () => {
+    await click('Replace');
+    await typeSecret('s3cret');
+    await click('Show');
+    expect(input()!.type).toBe('text');
+    fixture.componentInstance.control.disable();
+    await fixture.whenStable();
+
+    expect(input()!.type).toBe('password');
+    expect(button('Show')!.disabled).toBe(true);
+    expect(button('Cancel')!.disabled).toBe(true);
+    button('Cancel')!.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.control.getRawValue()).toEqual({ kind: 'set', value: 's3cret' });
+    expect(input()).not.toBeNull();
+  });
 });

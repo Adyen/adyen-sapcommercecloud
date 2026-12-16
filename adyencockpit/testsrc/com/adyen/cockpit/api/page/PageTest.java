@@ -142,9 +142,21 @@ public class PageTest
 		assertNull(translators.fromRecurly(List.of(), req(1), false, null).next());
 		assertNull(translators.fromRecurly(List.of("a"), req(1), false, "/ignored").next());
 		final Page<String> many = translators.fromRecurly(List.of("a"), req(1), true, "/subscriptions?cursor=x");
-		assertEquals("/subscriptions?cursor=x", many.next());
+		assertEquals("x", many.next());
 		assertNull(many.totalItems());
 		assertNull(translators.fromRecurly(List.of("a"), req(1), true, " ").next());
+	}
+
+	@Test
+	public void recurlyNextIsOnlyTheDecodedCursor()
+	{
+		assertEquals("a b+c", translators.fromRecurly(List.of("a"), req(1), true,
+				"/subscriptions?limit=20&cursor=a%20b%2Bc&order=desc").next());
+		assertNull(translators.fromRecurly(List.of("a"), req(1), true, "/subscriptions").next());
+		assertNull(translators.fromRecurly(List.of("a"), req(1), true, "/subscriptions?limit=20").next());
+		assertNull(translators.fromRecurly(List.of("a"), req(1), true, "/subscriptions?cursor=").next());
+		assertNull(translators.fromRecurly(List.of("a"), req(1), true, "/subscriptions?cursor=%zz").next());
+		assertNull(translators.fromRecurly(List.of("a"), req(1), true, "/subscriptions?cursor=%2").next());
 	}
 
 	// --- Chargebee ---

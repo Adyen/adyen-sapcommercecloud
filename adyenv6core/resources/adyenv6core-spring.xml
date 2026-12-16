@@ -178,6 +178,7 @@
         <constructor-arg name="adyenCustomerInteractionRetryTemplate" ref="adyenCustomerInteractionRetryTemplate"/>
         <constructor-arg name="adyenBackgroundProcessRetryTemplate" ref="adyenBackgroundProcessRetryTemplate"/>
         <property name="paymentAuthorisationGuardService" ref="adyenPaymentAuthorisationGuardService"/>
+        <property name="adyenStoredPaymentMethodOwnershipService" ref="adyenStoredPaymentMethodOwnershipService"/>
     </bean>
 
     <!-- Extension point: refuse a payment before anything is sent to Adyen (before /payments, and before the
@@ -254,7 +255,21 @@
         <property name="eventService" ref="eventService"/>
     </bean>
 
+    <alias name="defaultAdyenStoredPaymentMethodOwnershipService" alias="adyenStoredPaymentMethodOwnershipService"/>
+    <bean id="defaultAdyenStoredPaymentMethodOwnershipService"
+          class="com.adyen.commerce.services.impl.DefaultAdyenStoredPaymentMethodOwnershipService">
+        <property name="cartService" ref="cartService"/>
+        <property name="cartRepository" ref="adyenCartRepository"/>
+    </bean>
+
+    <alias name="defaultAdyenOrderOwnershipService" alias="adyenOrderOwnershipService"/>
+    <bean id="defaultAdyenOrderOwnershipService" class="com.adyen.commerce.services.impl.DefaultAdyenOrderOwnershipService">
+        <property name="userService" ref="userService"/>
+        <property name="baseStoreService" ref="baseStoreService"/>
+    </bean>
+
     <bean id="defaultThreeDSAuthorizationService" class="com.adyen.v6.service.DefaultThreeDSAuthorizationService">
+        <property name="adyenOrderOwnershipService" ref="adyenOrderOwnershipService"/>
         <property name="sessionService" ref="sessionService"/>
         <property name="orderRepository" ref="adyenOrderRepository"/>
         <property name="adyenPaymentServiceFactory" ref="adyenPaymentServiceFactory"/>
@@ -304,6 +319,7 @@
 
     <alias name="defaultAdyenCheckoutFacade" alias="adyenCheckoutFacade" />
     <bean id="defaultAdyenCheckoutFacade" class="com.adyen.commerce.facades.impl.DefaultAdyenCheckoutFacade">
+        <property name="adyenOrderOwnershipService" ref="adyenOrderOwnershipService"/>
         <property name="countryConverter" ref="countryConverter"/>
         <property name="baseStoreService" ref="baseStoreService"/>
         <property name="sessionService" ref="sessionService"/>
@@ -359,6 +375,7 @@
 
     <alias name="defaultAdyenCheckoutApiFacade" alias="adyenCheckoutApiFacade" />
     <bean id="defaultAdyenCheckoutApiFacade" class="com.adyen.commerce.facades.impl.DefaultAdyenCheckoutApiFacade">
+        <property name="adyenOrderOwnershipService" ref="adyenOrderOwnershipService"/>
         <property name="adyenStoredCardAuthorisationService" ref="adyenStoredCardAuthorisationService"/>
         <property name="countryConverter" ref="countryConverter"/>
         <property name="baseStoreService" ref="baseStoreService"/>
@@ -705,6 +722,7 @@
 
     <alias name="defaultAdyenCartRestorationService" alias="adyenCartRestorationService"/>
     <bean id="defaultAdyenCartRestorationService" class="com.adyen.commerce.services.impl.DefaultAdyenCartRestorationService">
+        <property name="adyenOrderOwnershipService" ref="adyenOrderOwnershipService"/>
         <property name="sessionService" ref="sessionService"/>
         <property name="cartService" ref="cartService"/>
         <property name="cartFactory" ref="cartFactory"/>

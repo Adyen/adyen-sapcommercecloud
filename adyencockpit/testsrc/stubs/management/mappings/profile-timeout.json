@@ -1,0 +1,22 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v3/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "timeout"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "stub": "answers too late"
+    },
+    "fixedDelayMilliseconds": 1500
+  }
+}

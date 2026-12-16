@@ -26,6 +26,7 @@ import org.mockito.Mockito;
 import org.springframework.retry.support.RetryTemplate;
 
 import com.adyen.commerce.services.AdyenRequestService;
+import com.adyen.commerce.services.AdyenStoredPaymentMethodOwnershipService;
 import com.adyen.commerce.services.PaymentMethodNameOverrideService;
 import com.adyen.model.checkout.PaymentRequest;
 import com.adyen.v6.model.RequestInfo;
@@ -61,6 +62,7 @@ public class DefaultAdyenCheckoutApiServiceGuardTest
         service = new DefaultAdyenCheckoutApiService(store, "MERCHANT", requestService,
                 mock(PaymentMethodNameOverrideService.class), new RetryTemplate(), new RetryTemplate());
         service.setPaymentAuthorisationGuardService(guardService);
+        service.setAdyenStoredPaymentMethodOwnershipService(mock(AdyenStoredPaymentMethodOwnershipService.class));
 
         when(requestService.createPaymentsRequest(any(), any(), any(), any(), any(), any(), any(), any())).thenThrow(sentinel);
         when(requestService.createPartialPaymentRequest(any(), any(), any(), any(), any(), any(), any(), any(), any())).thenThrow(sentinel);

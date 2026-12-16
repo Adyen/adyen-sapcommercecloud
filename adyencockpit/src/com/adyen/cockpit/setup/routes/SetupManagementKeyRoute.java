@@ -6,6 +6,7 @@ import com.adyen.cockpit.api.CockpitApiException;
 import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.ErrorCode;
+import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.dto.CredentialCheck;
 import com.adyen.cockpit.setup.dto.SetupRequests;
 
@@ -31,7 +32,15 @@ public class SetupManagementKeyRoute extends AbstractSetupRoute
 		{
 			throw new CockpitApiException(ErrorCode.INVALID_REQUEST, "Name a base store and paste a key.");
 		}
-		final CredentialCheck check = setup().saveManagementKey(store, body.apiKey());
+		final CredentialCheck check;
+		try
+		{
+			check = setup().saveManagementKey(store, body.apiKey());
+		}
+		catch (final CockpitLockHeldException e)
+		{
+			throw operationInProgress(e);
+		}
 		return CockpitResponse.of(check.usable() ? 200 : 422, check);
 	}
 }

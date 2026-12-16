@@ -11,6 +11,7 @@ import java.net.SocketTimeoutException;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.util.List;
 import java.util.Map;
 
@@ -176,7 +177,10 @@ public class ProviderErrorClassifierTest
 		{
 			for (final Throwable failure : List.of(new UnknownHostException("h"), new ConnectException("refused"),
 					new SSLHandshakeException("tls"), new IOException("reset"),
-					new ResourceAccessException("I/O error", new UnknownHostException("h"))))
+					new ResourceAccessException("I/O error", new UnknownHostException("h")),
+					// What the JDK HttpClient reports for an unknown host; UnresolvedAddressException is an
+					// IllegalArgumentException but is "no connection", not a bad endpoint.
+					new UnresolvedAddressException(), jdkUnknownHost()))
 			{
 				final ProviderError error = classifier.classifyTransport(provider, failure);
 				assertEquals(failure.toString(), ErrorCode.PROVIDER_UNREACHABLE, error.code());
@@ -184,6 +188,15 @@ public class ProviderErrorClassifierTest
 				assertEquals(provider, error.provider());
 			}
 		}
+	}
+
+	private static Throwable jdkUnknownHost()
+	{
+		final ConnectException inner = new ConnectException();
+		inner.initCause(new UnresolvedAddressException());
+		final ConnectException outer = new ConnectException();
+		outer.initCause(inner);
+		return outer;
 	}
 
 	@Test

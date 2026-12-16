@@ -128,8 +128,25 @@ public class AdyenCockpitApiServletTest
 		signIn("ROLE_BACKOFFICEADMINGROUP");
 		final TestRoute route = readRoute("/secret", ADMIN);
 		final JsonNode body = error(call(servlet(List.of(route)), get("/secret")), 403, "PERMISSION_DENIED");
-		assertEquals("Connecting a store to Adyen requires a Backoffice administrator.", body.get("message").asText());
+		assertEquals("This action requires a Backoffice administrator.", body.get("message").asText());
 		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void aRouteCanDeclareItsOwnRefusalMessage() throws IOException
+	{
+		signIn("ROLE_BACKOFFICEADMINGROUP");
+		final TestRoute route = new TestRoute(CockpitRoute.Method.GET, "/own", ADMIN, false, false,
+				r -> CockpitResponse.ok(Map.of("ok", true)))
+		{
+			@Override
+			public String permissionDeniedMessage()
+			{
+				return "Custom refusal.";
+			}
+		};
+		final JsonNode body = error(call(servlet(List.of(route)), get("/own")), 403, "PERMISSION_DENIED");
+		assertEquals("Custom refusal.", body.get("message").asText());
 	}
 
 	@Test
@@ -312,6 +329,21 @@ public class AdyenCockpitApiServletTest
 		final JsonNode body = error(response, 500, "INTERNAL_ERROR");
 		assertEquals("The request could not be completed.", body.get("message").asText());
 		assertFalse(response.getContentAsString().contains("secret"));
+	}
+
+	@Test
+	public void blankExceptionMessageStillGetsAMessageInTheEnvelope() throws IOException
+	{
+		signIn(ADMIN);
+		for (final String blank : new String[] { null, "", "   " })
+		{
+			final TestRoute route = new TestRoute(CockpitRoute.Method.GET, "/blank", ADMIN, false, false, r ->
+			{
+				throw new CockpitApiException(ErrorCode.INVALID_REQUEST, blank);
+			});
+			final JsonNode body = error(call(servlet(List.of(route)), get("/blank")), 400, "INVALID_REQUEST");
+			assertEquals("The request could not be completed.", body.get("message").asText());
+		}
 	}
 
 	@Test

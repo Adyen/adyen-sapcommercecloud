@@ -2,16 +2,21 @@ package com.adyen.cockpit.setup;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,8 +25,13 @@ import java.util.Map;
 import org.apache.commons.configuration2.Configuration;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.InOrder;
 import org.springframework.http.HttpMethod;
+import org.springframework.web.client.RestTemplate;
 
+import com.adyen.cockpit.lock.CockpitLock;
+import com.adyen.cockpit.lock.CockpitLockHeldException;
+import com.adyen.cockpit.lock.CockpitLockService;
 import com.adyen.cockpit.setup.ManagementApiClient.Failure;
 import com.adyen.cockpit.setup.ManagementApiClient.Response;
 import com.adyen.cockpit.setup.dto.CredentialCheck;
@@ -70,12 +80,23 @@ public class DefaultCockpitSetupServiceTest
 		final Map<String, Response> answers = new HashMap<>();
 		final List<String> calls = new ArrayList<>();
 		final List<Object> bodies = new ArrayList<>();
+		final List<String> urls = new ArrayList<>();
+
+		FakeAdyen()
+		{
+			// The fake answers exchange(), so it needs no network client: the template constructor builds no JDK
+			// HttpClient, which would otherwise be left open with its selector thread after every test.
+			super(new RestTemplate());
+			// A retried GET would be recorded as a second call.
+			setMaxAttempts(1);
+		}
 
 		@Override
 		protected Response exchange(final String url, final HttpMethod method, final Object body, final String apiKey)
 		{
 			final String call = method.name() + " " + url.substring(url.indexOf("/v3") + 3);
 			calls.add(call);
+			urls.add(url);
 			bodies.add(body);
 			return answers.getOrDefault(call, Response.failed(Failure.REJECTED, 500));
 		}
@@ -95,6 +116,9 @@ public class DefaultCockpitSetupServiceTest
 	private final Configuration configuration = mock(Configuration.class);
 	private final ModelService modelService = mock(ModelService.class);
 	private final BaseStoreService baseStoreService = mock(BaseStoreService.class);
+	private final CockpitLockService lockService = mock(CockpitLockService.class);
+	private final CockpitLock lock = new CockpitLock("electronics|setup", "token", "admin", 1, Instant.EPOCH,
+			Instant.EPOCH.plusSeconds(600));
 
 	private FakeAdyen adyen;
 	private DefaultCockpitSetupService service;
@@ -107,7 +131,6 @@ public class DefaultCockpitSetupServiceTest
 		when(configurationService.getConfiguration()).thenReturn(configuration);
 
 		adyen = new FakeAdyen();
-		adyen.setConfigurationService(configurationService);
 
 		service = new DefaultCockpitSetupService()
 		{
@@ -121,6 +144,8 @@ public class DefaultCockpitSetupServiceTest
 		service.setModelService(modelService);
 		service.setConfigurationService(configurationService);
 		service.setManagementApiClient(adyen);
+		service.setLockService(lockService);
+		when(lockService.acquire(any(), anyString())).thenReturn(lock);
 
 		site = mock(BaseSiteModel.class);
 		when(site.getUid()).thenReturn("electronics");
@@ -221,6 +246,32 @@ public class DefaultCockpitSetupServiceTest
 		assertEquals(ManagementApiClient.LIVE_ENDPOINT, adyen.endpointFor(store));
 	}
 
+	/** The candidate key is checked against the environment the store's mode names, and not read from the store. */
+	@Test
+	public void aCandidateKeyIsValidatedAgainstTheStoresEnvironmentWithoutTheStoresOwnKey()
+	{
+		adyen.answer("GET /me", me(true, ROLES_AS_ADYEN_RETURNS_THEM));
+
+		when(store.getAdyenTestMode()).thenReturn(Boolean.FALSE);
+		service.saveManagementKey(store, "candidate");
+		when(store.getAdyenTestMode()).thenReturn(Boolean.TRUE);
+		service.saveManagementKey(store, "candidate");
+
+		assertEquals(List.of(ManagementApiClient.LIVE_ENDPOINT + "/me", ManagementApiClient.TEST_ENDPOINT + "/me"), adyen.urls);
+		verify(store, never()).getAdyenManagementApiKey();
+	}
+
+	@Test
+	public void aStoreBoundCallWithoutAKeyFailsInsteadOfFallingBack()
+	{
+		when(store.getAdyenManagementApiKey()).thenReturn(null);
+
+		final Response response = new ManagementApiClient().get(store, "/merchants");
+
+		assertEquals(Failure.NO_KEY, response.failure());
+		assertTrue(response.detail().contains("electronics"));
+	}
+
 	@Test
 	public void aStoreWithNoModeIsTreatedAsTest()
 	{
@@ -228,12 +279,21 @@ public class DefaultCockpitSetupServiceTest
 		assertEquals(ManagementApiClient.TEST_ENDPOINT, adyen.endpointFor(store));
 	}
 
+	/**
+	 * No global endpoint override: the client's source never reads configuration, and the property that used
+	 * to carry one is not in project.properties. Fails if either comes back.
+	 */
 	@Test
-	public void anExplicitEndpointOverridesTheStoresMode()
+	public void noGlobalEndpointOverrideIsReadOrDefined() throws Exception
 	{
-		when(store.getAdyenTestMode()).thenReturn(Boolean.FALSE);
-		when(configuration.getString(ManagementApiClient.ENDPOINT_OVERRIDE_PROPERTY)).thenReturn("https://example.test/v3/");
-		assertEquals("https://example.test/v3", adyen.endpointFor(store));
+		final java.nio.file.Path extension = com.adyen.cockpit.stubs.StubServer.extensionDirectory();
+		final String source = java.nio.file.Files.readString(
+				extension.resolve("src/com/adyen/cockpit/setup/ManagementApiClient.java"));
+		final String properties = java.nio.file.Files.readString(extension.resolve("project.properties"));
+
+		assertFalse("The client must not read configuration", source.contains("ConfigurationService")
+				|| source.contains("getConfiguration"));
+		assertFalse("No endpoint override property", properties.contains("management.api.endpoint"));
 	}
 
 	// --- merchant account --------------------------------------------------------------------------------
@@ -432,30 +492,146 @@ public class DefaultCockpitSetupServiceTest
 		assertFalse(text.contains("s3cret"));
 	}
 
-	/** A second run started while the first is still talking to Adyen is refused, not interleaved. */
+	/** The in-JVM set is gone: a run that meets a lock held elsewhere is refused with the holder's data. */
 	@Test
-	public void refusesASecondRunForAStoreWhileTheFirstIsInProgress()
+	public void refusesARunWhileTheStoreIsLockedAndNeverTouchesAdyen()
 	{
 		readyToProvision();
-		final SetupRequests.Provision request = request("https://shop.example.com", "electronics", null);
-		final ManagementApiClient reentrant = new FakeAdyen()
+		final CockpitLockHeldException held = new CockpitLockHeldException("electronics|setup", "admin", 2,
+				Instant.parse("2026-12-04T10:30:00Z"));
+		when(lockService.acquire(any(), anyString())).thenThrow(held);
+
+		final CockpitLockHeldException thrown = assertThrows(CockpitLockHeldException.class,
+				() -> service.provision(store, request("https://shop.example.com", "electronics", null)));
+
+		assertEquals("admin", thrown.holderUser());
+		assertEquals(2, thrown.holderNode());
+		assertTrue(adyen.calls.isEmpty());
+		verify(lockService, never()).release(any());
+	}
+
+	@Test
+	public void provisioningHoldsTheSetupLockAroundTheRunAndReleasesIt()
+	{
+		readyToProvision();
+		adyen.answer("POST /merchants/REPLYAccount_A/apiCredentials", Map.of("apiKey", "k", "username", "u"));
+		adyen.answer("POST /merchants/REPLYAccount_A/webhooks", Map.of("id", "WBHK1"));
+		adyen.answer("POST /merchants/REPLYAccount_A/webhooks/WBHK1/generateHmac", Map.of("hmacKey", "H"));
+		service.provision(store, request("https://shop.example.com", "electronics", null));
+
+		final InOrder order = inOrder(lockService, modelService);
+		order.verify(lockService).acquire(store, CockpitLockService.Operations.SETUP);
+		order.verify(modelService, atLeastOnce()).save(any());
+		order.verify(lockService).release(lock);
+	}
+
+	@Test
+	public void aFailingReleaseDoesNotHideTheProvisioningReport()
+	{
+		readyToProvision();
+		adyen.answer("POST /merchants/REPLYAccount_A/apiCredentials", Map.of("apiKey", "k", "username", "u"));
+		adyen.answer("POST /merchants/REPLYAccount_A/webhooks", Map.of("id", "WBHK1"));
+		adyen.answer("POST /merchants/REPLYAccount_A/webhooks/WBHK1/generateHmac", Map.of("hmacKey", "H"));
+		doThrow(new IllegalStateException("release broke")).when(lockService).release(lock);
+
+		final ProvisionReport report = service.provision(store, request("https://shop.example.com", "electronics", null));
+
+		assertNotNull(report);
+		assertTrue(report.complete());
+		verify(lockService).release(lock);
+	}
+
+	@Test
+	public void aFailingReleaseDoesNotReplaceTheExceptionOfTheRun()
+	{
+		readyToProvision();
+		service.setManagementApiClient(new FakeAdyen()
 		{
 			@Override
 			protected Response exchange(final String url, final HttpMethod method, final Object body, final String apiKey)
 			{
-				// Adyen is slow; meanwhile a second run for the same store arrives.
-				assertThrows(ProvisioningInProgressException.class, () -> service.provision(store, request));
-				return Response.failed(Failure.REJECTED, 500);
+				throw new IllegalStateException("boom");
 			}
-		};
-		reentrant.setConfigurationService(configurationService);
-		service.setManagementApiClient(reentrant);
+		});
+		doThrow(new IllegalStateException("release broke")).when(lockService).release(lock);
 
-		service.provision(store, request);
+		final IllegalStateException thrown = assertThrows(IllegalStateException.class,
+				() -> service.provision(store, request("https://shop.example.com", "electronics", null)));
 
-		// Once the first run is over, the store is free again.
-		service.setManagementApiClient(adyen);
-		service.provision(store, request);
+		assertEquals("boom", thrown.getMessage());
+	}
+
+	@Test
+	public void provisioningReleasesTheLockWhenTheRunThrows()
+	{
+		readyToProvision();
+		service.setManagementApiClient(new FakeAdyen()
+		{
+			@Override
+			protected Response exchange(final String url, final HttpMethod method, final Object body, final String apiKey)
+			{
+				throw new IllegalStateException("boom");
+			}
+		});
+
+		assertThrows(IllegalStateException.class,
+				() -> service.provision(store, request("https://shop.example.com", "electronics", null)));
+
+		verify(lockService).release(lock);
+	}
+
+	@Test
+	public void savingTheManagementKeyHoldsTheSameSetupLockAndReleasesItEvenWhenAdyenRefusesTheKey()
+	{
+		adyen.refuse("GET /me", Failure.UNRECOGNISED, 401);
+
+		service.saveManagementKey(store, "key");
+
+		verify(lockService).acquire(store, CockpitLockService.Operations.SETUP);
+		verify(lockService).release(lock);
+	}
+
+	@Test
+	public void savingTheManagementKeyWhileTheStoreIsLockedDoesNotCallAdyen()
+	{
+		when(lockService.acquire(any(), anyString())).thenThrow(
+				new CockpitLockHeldException("electronics|setup", "admin", 2, Instant.EPOCH));
+
+		assertThrows(CockpitLockHeldException.class, () -> service.saveManagementKey(store, "key"));
+
+		assertTrue(adyen.calls.isEmpty());
+		verify(store, never()).setAdyenManagementApiKey(anyString());
+	}
+
+	@Test
+	public void aBlankKeyDoesNotTakeTheLock()
+	{
+		service.saveManagementKey(store, "  ");
+
+		verify(lockService, never()).acquire(any(), anyString());
+	}
+
+	@Test
+	public void savingTheMerchantAccountHoldsTheSetupLockAndReleasesItWhenTheAccountIsUnknown()
+	{
+		when(store.getAdyenManagementApiKey()).thenReturn("key");
+		adyen.refuse("GET /merchants?pageSize=100", Failure.REJECTED, 500);
+
+		assertFalse(service.saveMerchantAccount(store, "REPLYAccount_A"));
+
+		verify(lockService).acquire(store, CockpitLockService.Operations.SETUP);
+		verify(lockService).release(lock);
+	}
+
+	@Test
+	public void savingTheMerchantAccountWhileTheStoreIsLockedSavesNothing()
+	{
+		when(lockService.acquire(any(), anyString())).thenThrow(
+				new CockpitLockHeldException("electronics|setup", "admin", 2, Instant.EPOCH));
+
+		assertThrows(CockpitLockHeldException.class, () -> service.saveMerchantAccount(store, "REPLYAccount_A"));
+
+		verify(modelService, never()).save(any());
 	}
 
 	@Test

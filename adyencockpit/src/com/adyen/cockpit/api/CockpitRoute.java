@@ -52,5 +52,16 @@ public interface CockpitRoute
 	/** Stable name of what the audit trail records for this route; required on a write route. */
 	String auditAction();
 
+	/**
+	 * What a caller without {@link #permission()} is told. A route may override it with a text of its own; it
+	 * must never include submitted values. The default names the administrator role when that is what the route
+	 * requires, and is otherwise a generic refusal.
+	 */
+	default String permissionDeniedMessage()
+	{
+		return CockpitAccess.ADMIN_AUTHORITY.equals(permission()) ? "This action requires a Backoffice administrator."
+				: "You do not have permission to do this.";
+	}
+
 	CockpitResponse handle(CockpitRequest request);
 }

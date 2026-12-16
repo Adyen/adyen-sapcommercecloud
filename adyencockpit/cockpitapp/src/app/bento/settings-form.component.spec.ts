@@ -3,9 +3,9 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { Component, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { map } from 'rxjs';
+import { map, of } from 'rxjs';
 
-import { SecretChange, UNTOUCHED } from '../core/secret-change';
+import { SecretChange, UNTOUCHED, secretControl } from '../core/secret-change';
 import { SettingsFormController } from '../core/settings-form';
 import { BInputField } from './input-field.component';
 import { BSecretField } from './secret-field.component';
@@ -42,7 +42,7 @@ class Host {
   readonly form = new FormGroup({
     merchantAccount: new FormControl('', { nonNullable: true }),
     advanced: new FormGroup({ delay: new FormControl('', { nonNullable: true }) }),
-    hmacKey: new FormControl<SecretChange>(UNTOUCHED, { nonNullable: true }),
+    hmacKey: secretControl(),
   });
   throwOnSave = false;
   readonly settings = new SettingsFormController<FormValue>({
@@ -404,5 +404,24 @@ describe('settings form', () => {
       fixture.destroy();
       expect(beforeUnload()).toBe(false);
     });
+  });
+});
+
+describe('settings form with a date control', () => {
+  it('becomes dirty when only the date changes, and clean again when it is set back', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const form = new FormGroup({ validFrom: new FormControl<Date>(new Date('2026-01-01T00:00:00Z'), { nonNullable: true }) });
+    const settings = TestBed.runInInjectionContext(
+      () => new SettingsFormController<{ validFrom: Date }>({ form, load: () => of({ validFrom: new Date('2026-01-01T00:00:00Z') }), save: (body) => of(body as { validFrom: Date }) }),
+    );
+    settings.load();
+    expect(settings.hasUnsavedChanges()).toBe(false);
+
+    form.controls.validFrom.setValue(new Date('2026-02-01T00:00:00Z'));
+    expect(settings.hasUnsavedChanges()).toBe(true);
+    expect(settings.canSave()).toBe(true);
+
+    form.controls.validFrom.setValue(new Date('2026-01-01T00:00:00Z'));
+    expect(settings.hasUnsavedChanges()).toBe(false);
   });
 });

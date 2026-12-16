@@ -104,22 +104,38 @@ public class ListQueryTest
 	@Test
 	public void badDirectionsAreRefused()
 	{
-		for (final String bad : List.of("name", "name,", "name,ASC", "name,Desc", "name,up", "name,asc,x", ",asc", ""))
+		for (final String bad : List.of("name", "name,", "name,ASC", "name,Desc", "name,up", "name,asc,x"))
+		{
+			assertEquals("name", refused("", "sort", List.of(bad)).field());
+		}
+		for (final String bad : List.of(",asc", "", "a b,asc", "<x>,asc"))
 		{
 			assertEquals("sort", refused(bad, "sort", List.of(bad)).field());
 		}
 	}
 
 	@Test
-	public void unknownSortFieldIsRefusedWithoutEchoingIt()
+	public void unknownSortFieldIsNamedWhenItIsASafeName()
 	{
-		assertEquals("sort", refused("secret", "sort", List.of("secret,asc")).field());
+		final CockpitApiException e = refused("", "sort", List.of("secret,asc"));
+		assertEquals("secret", e.field());
+		assertTrue(e.getMessage().contains("secret"));
+		assertTrue(e.getMessage().contains("not sortable"));
+	}
+
+	@Test
+	public void unknownSortFieldThatIsNotASafeNameIsNotEchoed()
+	{
+		final CockpitApiException e = refused("<script>", "sort", List.of("<script>,asc"));
+		assertEquals("sort", e.field());
 	}
 
 	@Test
 	public void duplicateSortFieldIsRefused()
 	{
-		assertEquals("sort", refused("zzz", "sort", List.of("name,asc", "name,desc")).field());
+		final CockpitApiException e = refused("", "sort", List.of("name,asc", "name,desc"));
+		assertEquals("name", e.field());
+		assertTrue(e.getMessage().contains("repeated"));
 	}
 
 	@Test
