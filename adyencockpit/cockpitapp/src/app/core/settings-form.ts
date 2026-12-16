@@ -1,4 +1,4 @@
-import { DestroyRef, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormGroup } from '@angular/forms';
 import { Observable, defer, take } from 'rxjs';
@@ -54,11 +54,33 @@ function withoutPendingSecrets<T>(value: T): T {
 }
 
 /**
+ * What `b-settings-form` reads and calls on a controller. The frame never touches the settings or the
+ * write body, so the interface carries neither type: a controller of any T and W satisfies it (W
+ * appears in the controller's `save` option as a parameter, which makes the class invariant in W).
+ */
+export interface SettingsFormFrame {
+  readonly pending: Signal<boolean>;
+  readonly loading: Signal<boolean>;
+  readonly loadError: Signal<ApiError | null>;
+  readonly formError: Signal<ApiError | null>;
+  readonly conflict: Signal<ConcurrentModificationError | null>;
+  readonly focusRequest: Signal<number>;
+  readonly dirty: Signal<boolean>;
+  readonly canSave: Signal<boolean>;
+  hasUnsavedChanges(): boolean;
+  load(): void;
+  reload(): void;
+  keepEditing(): void;
+  cancel(): void;
+  save(): void;
+}
+
+/**
  * The state machine of a settings page: load, track what differs from the loaded values, save, and
  * turn a failed save into something the user can act on (a field error, an alert, or the choice to
  * reload after a concurrent edit). Create it in an injection context, typically a page's field.
  */
-export class SettingsFormController<T, W = Record<string, unknown>> {
+export class SettingsFormController<T, W = Record<string, unknown>> implements SettingsFormFrame {
   private readonly toasts = inject(BToastService);
   private readonly destroyRef = inject(DestroyRef);
 

@@ -81,8 +81,7 @@ export class BCell {
   readonly bCell = input.required<string>();
   readonly template = inject<TemplateRef<BCellContext>>(TemplateRef);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- ctx is used only in the type predicate of ngTemplateContextGuard
-  static ngTemplateContextGuard(_dir: BCell, ctx: unknown): ctx is BCellContext {
+  static ngTemplateContextGuard(_dir: BCell, _ctx: unknown): _ctx is BCellContext {
     return true;
   }
 }

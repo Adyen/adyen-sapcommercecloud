@@ -27,12 +27,14 @@ budget in `angular.json` are enforced by the production `ng build` that the `ant
 ### Strict mode (`adyencockpit.spa.build.strict`)
 
 By default the build falls back to the placeholder page in `resources/webapp` when `cockpitapp/package.json`
-is missing, when `adyencockpit.spa.build.skip=true`, or when there is no Angular output. That is convenient
-locally and dangerous in CI, because a package with the placeholder looks like a good one.
+is missing, when `adyencockpit.spa.build.skip=true`, or when the npm build produced no Angular output. The
+Angular output is packaged only if the npm build ran in the same `ant` run; a `cockpitapp/dist/` left over from
+an earlier build (it survives `ant clean all`) is ignored, and never deleted. That is convenient locally and
+dangerous in CI, because a package with the placeholder looks like a good one.
 
 Set `adyencockpit.spa.build.strict=true` (default `false`, see `project.properties`) to make the build fail
-in all three cases instead. CI builds should pass `-Dadyencockpit.spa.build.strict=true`. A failing `npm`
-command fails the build in either mode.
+in all three cases instead (a skipped build also fails, even if an old `dist/` exists). CI builds should pass
+`-Dadyencockpit.spa.build.strict=true`. A failing `npm` command fails the build in either mode.
 
 ## Local development
 
