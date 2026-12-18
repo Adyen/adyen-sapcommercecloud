@@ -106,12 +106,47 @@ export const PaymentDropIn: React.FC<PaymentDropInProps> = ({
     };
 
     const getAdyenCheckoutConfig = useCallback((): CoreConfiguration => {
+        const visaOnlyPaymentMethods = adyenConfig.paymentMethods.map(paymentMethod => {
+            const method = paymentMethod as any;
+
+            if (method.type !== 'scheme') {
+                return paymentMethod;
+            }
+
+            const {
+                mcDpaId,
+                mcSrcClientId,
+                ...visaConfiguration
+            } = method.configuration ?? {};
+
+            return {
+                ...method,
+                configuration: visaConfiguration
+            };
+        });
+
+        const scheme = visaOnlyPaymentMethods.find(
+            paymentMethod => paymentMethod.type === 'scheme'
+        ) as any;
+
+        console.log('CTP schemes:', {
+            brands: scheme?.brands,
+            visaEnabled: Boolean(
+                scheme?.configuration?.visaSrciDpaId &&
+                scheme?.configuration?.visaSrcInitiatorId
+            ),
+            mastercardEnabled: Boolean(
+                scheme?.configuration?.mcDpaId ||
+                scheme?.configuration?.mcSrcClientId
+            )
+        });
+
         return {
             paymentMethodsResponse: {
-                paymentMethods: adyenConfig.paymentMethods,
+                paymentMethods: visaOnlyPaymentMethods,
                 storedPaymentMethods: adyenConfig.storedPaymentMethodList
             },
-            locale: adyenConfig.shopperLocale,
+            locale: 'en_US',
             environment: castToEnvironment(adyenConfig.environmentMode),
             clientKey: adyenConfig.adyenClientKey,
             countryCode: adyenConfig.countryCode,
@@ -132,7 +167,6 @@ export const PaymentDropIn: React.FC<PaymentDropInProps> = ({
     }, [
         adyenConfig.paymentMethods,
         adyenConfig.storedPaymentMethodList,
-        adyenConfig.shopperLocale,
         adyenConfig.environmentMode,
         adyenConfig.adyenClientKey,
         adyenConfig.countryCode,
@@ -148,7 +182,7 @@ export const PaymentDropIn: React.FC<PaymentDropInProps> = ({
             clickToPayConfiguration: {
                 merchantDisplayName: adyenConfig.merchantDisplayName,
                 shopperEmail: adyenConfig.shopperEmail,
-                locale: adyenConfig.clickToPayLocale,
+                locale: 'en_US',
             },
         };
 
@@ -162,7 +196,6 @@ export const PaymentDropIn: React.FC<PaymentDropInProps> = ({
         adyenConfig.showRememberTheseDetails,
         adyenConfig.merchantDisplayName,
         adyenConfig.shopperEmail,
-        adyenConfig.clickToPayLocale,
         adyenConfig.installmentOptions
     ]);
 
@@ -209,10 +242,18 @@ export const PaymentDropIn: React.FC<PaymentDropInProps> = ({
                     ...(telephoneNumber ? { telephoneNumber } : {})
                 }
             };
+
+            const cardConfig = getAdyenCardConfig();
+
+            console.log('CTP runtime configuration:', {
+                clickToPayConfiguration: cardConfig.clickToPayConfiguration,
+                shopperLocale: adyenConfig.shopperLocale
+            });
+
             const dropIn = new Dropin(adyenCheckout, {
                 paymentMethodsConfiguration: {
                     ...nonCardPaymentMethodConfigurations,
-                    card: getAdyenCardConfig(),
+                    card: cardConfig,
                     storedCard: getAdyenStoredCardConfig(),
                     econtext: econtextConfiguration,
                     econtext_atm: econtextConfiguration,
@@ -241,8 +282,6 @@ export const PaymentDropIn: React.FC<PaymentDropInProps> = ({
                 },
                 paymentMethodComponents: [IrisQrCodeElement as any],
                 showPayButton: true,
-                isPartialPayment: true,
-                showRemainingAmount: true
             }).mount(paymentRef.current);
 
             dropInRef.current = dropIn;
@@ -257,6 +296,7 @@ export const PaymentDropIn: React.FC<PaymentDropInProps> = ({
         adyenConfig.disclaimerLink,
         adyenConfig.paymentMethods,
         adyenConfig.openInvoiceMethods,
+        adyenConfig.shopperLocale,
         firstName,
         lastName,
         telephoneNumber,

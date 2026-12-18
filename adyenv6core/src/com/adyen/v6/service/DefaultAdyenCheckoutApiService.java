@@ -286,7 +286,8 @@ public class DefaultAdyenCheckoutApiService extends AbstractAdyenApiService impl
         PaymentMethodsRequest request = new PaymentMethodsRequest();
         request.merchantAccount(merchantAccount)
                 .amount(AmountUtil.createAmount(amount, currency))
-                .countryCode(countryCode);
+                .countryCode(countryCode)
+                .channel(PaymentMethodsRequest.ChannelEnum.WEB);
 
         if (StringUtils.isNotEmpty(shopperLocale)) {
             request.setShopperLocale(shopperLocale);
