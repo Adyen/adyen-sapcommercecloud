@@ -1,0 +1,37 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/v3/merchants/[^/]+"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "StubMerchantA",
+      "name": "Stub merchant A",
+      "companyId": "StubCompany",
+      "captureDelay": "immediate",
+      "defaultShopperInteraction": "Ecommerce",
+      "merchantCity": "Stub City",
+      "primarySettlementCurrency": "EUR",
+      "pricingPlan": "stubPlan",
+      "reference": "stub-reference-a",
+      "shopWebAddress": "https://shop.stub.example",
+      "status": "Active",
+      "dataCenters": [
+        {
+          "name": "default",
+          "livePrefix": "stub1a2b3c4d5e-StubCompany"
+        }
+      ],
+      "_links": {
+        "self": {
+          "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA"
+        }
+      }
+    }
+  }
+}

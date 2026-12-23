@@ -1,0 +1,26 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/v3/.*",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "404"
+      }
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "type": "https://docs.adyen.com/errors/not-found",
+      "title": "Not Found",
+      "status": 404,
+      "detail": "Stub Not Found.",
+      "requestId": "STUB-REQUEST-ID",
+      "errorCode": "00_404"
+    }
+  }
+}

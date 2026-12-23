@@ -1,0 +1,113 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/v3/merchants/[^/]+/paymentMethodSettings"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "itemsTotal": 3,
+      "pagesTotal": 1,
+      "_links": {
+        "first": {
+          "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings?pageNumber=1&pageSize=20"
+        },
+        "last": {
+          "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings?pageNumber=1&pageSize=20"
+        }
+      },
+      "data": [
+        {
+          "id": "PM000000000000000000000001",
+          "type": "visa",
+          "enabled": true,
+          "allowed": true,
+          "verificationStatus": "valid",
+          "currencies": [
+            "EUR",
+            "USD"
+          ],
+          "countries": [
+            "NL",
+            "DE"
+          ],
+          "storeIds": [
+            "ST0001",
+            "ST0002"
+          ],
+          "businessLineId": "BL0000000000000000000001",
+          "shopperInteraction": "Ecommerce",
+          "reference": "stub-pm-1",
+          "customRoutingFlags": [
+            "stub-flag"
+          ],
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings/PM000000000000000000000001"
+            }
+          }
+        },
+        {
+          "id": "PM000000000000000000000002",
+          "type": "ideal",
+          "enabled": true,
+          "allowed": true,
+          "verificationStatus": "valid",
+          "currencies": [
+            "EUR"
+          ],
+          "countries": [
+            "NL"
+          ],
+          "storeIds": [
+            "ST0001"
+          ],
+          "businessLineId": "BL0000000000000000000001",
+          "shopperInteraction": "Ecommerce",
+          "reference": "stub-pm-2",
+          "customRoutingFlags": [
+            "stub-flag"
+          ],
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings/PM000000000000000000000002"
+            }
+          }
+        },
+        {
+          "id": "PM000000000000000000000003",
+          "type": "paypal",
+          "enabled": false,
+          "allowed": true,
+          "verificationStatus": "pending",
+          "currencies": [
+            "EUR",
+            "GBP"
+          ],
+          "countries": [
+            "NL",
+            "GB"
+          ],
+          "storeIds": [
+            "ST0003"
+          ],
+          "businessLineId": "BL0000000000000000000001",
+          "shopperInteraction": "Ecommerce",
+          "reference": "stub-pm-3",
+          "customRoutingFlags": [
+            "stub-flag"
+          ],
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings/PM000000000000000000000003"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

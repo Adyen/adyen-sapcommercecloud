@@ -49,4 +49,27 @@
         <property name="baseStoreService" ref="baseStoreService"/>
     </bean>
 
+    <bean id="adyencockpitAccountService" class="com.adyen.cockpit.account.DefaultAccountService">
+        <property name="managementApiClient" ref="adyencockpitManagementApiClient"/>
+    </bean>
+
+    <bean id="adyencockpitAccountMerchantsRoute" class="com.adyen.cockpit.account.routes.AccountMerchantsRoute"
+          parent="adyencockpitAccountRouteParent"/>
+    <bean id="adyencockpitAccountMerchantRoute" class="com.adyen.cockpit.account.routes.AccountMerchantRoute"
+          parent="adyencockpitAccountRouteParent"/>
+    <bean id="adyencockpitAccountStoresRoute" class="com.adyen.cockpit.account.routes.AccountStoresRoute"
+          parent="adyencockpitAccountRouteParent"/>
+    <bean id="adyencockpitAccountPaymentMethodSettingsRoute"
+          class="com.adyen.cockpit.account.routes.AccountPaymentMethodSettingsRoute"
+          parent="adyencockpitAccountRouteParent"/>
+    <bean id="adyencockpitAccountPaymentMethodSettingRoute"
+          class="com.adyen.cockpit.account.routes.AccountPaymentMethodSettingRoute"
+          parent="adyencockpitAccountRouteParent"/>
+
+    <!-- Shared wiring of the account browser routes; abstract, so it is not a route itself. -->
+    <bean id="adyencockpitAccountRouteParent" abstract="true">
+        <property name="accountService" ref="adyencockpitAccountService"/>
+        <property name="baseStoreService" ref="baseStoreService"/>
+    </bean>
+
 </beans>

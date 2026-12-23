@@ -7,7 +7,7 @@ loadable by a real WireMock should one be added later.
 
 ```
 testsrc/stubs/
-  management/mappings/   Adyen Management API v3   (/v3/me, /v3/merchants, credentials, webhooks)
+  management/mappings/   Adyen Management API v3   (/v3/me, /v3/merchants, credentials, webhooks, account browser)
   checkout/mappings/     Adyen Checkout API v71    (POST /v71/paymentMethods)
   recurly/mappings/      Recurly v3                (GET /accounts/{id}, GET /subscriptions/{id})
   chargebee/mappings/    Chargebee v2              (GET /api/v2/customers/{id}, /api/v2/subscriptions/{id})
@@ -61,6 +61,7 @@ Each provider answers the same profiles:
 | `success` | The provider's normal answer (default).                                                |
 | `401`     | Unauthorized, in the provider's own error body.                                        |
 | `403`     | Forbidden.                                                                             |
+| `404`     | Not found (management stub only: an unknown merchant or object).                       |
 | `422`     | Validation failure.                                                                    |
 | `429`     | Too many requests with `Retry-After: 2`.                                               |
 | `500`     | Server error (used to prove GET retries and that writes are not retried).              |
@@ -113,6 +114,16 @@ are not captured: log4j2's console appender keeps its original stream, so that c
    `X-Stub-Profile` header condition.
 6. Add or extend a contract test (`ManagementApiStubContractTest`, `ProviderStubContractTest`) so the new
    mapping is exercised; run `ant build` and `tools/run-unit-tests.sh adyencockpit`.
+
+## Synthetic mappings awaiting a recording
+
+`merchant-details.json`, `stores.json`, `payment-method-settings.json` and `payment-method-setting-details.json`
+(the account browser) are **synthetic**: written by hand from the Management API v3 schema, with
+placeholder identifiers. They are to be replaced by recordings from a live test account (steps above) once
+that access exists; the contract tests in `AccountStubContractTest` read field names only, so a recording
+needs no test change unless the schema differs. The stub does not match the query string, so a listing is
+always one page; the multi-page cases (paging, whole-set search, the 11th store across pages) run on a fake
+`ManagementApiClient` in `DefaultAccountServiceTest`.
 
 ## Loopback only
 

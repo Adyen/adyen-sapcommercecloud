@@ -1,0 +1,363 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/v3/merchants/[^/]+/stores"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "itemsTotal": 12,
+      "pagesTotal": 1,
+      "_links": {
+        "first": {
+          "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores?pageNumber=1&pageSize=20"
+        },
+        "last": {
+          "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores?pageNumber=1&pageSize=20"
+        }
+      },
+      "data": [
+        {
+          "id": "ST0001",
+          "reference": "StubStore01",
+          "description": "Stub store 1",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000001",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 1",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-01",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0001"
+            }
+          }
+        },
+        {
+          "id": "ST0002",
+          "reference": "StubStore02",
+          "description": "Stub store 2",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000002",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 2",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-02",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0002"
+            }
+          }
+        },
+        {
+          "id": "ST0003",
+          "reference": "StubStore03",
+          "description": "Stub store 3",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000003",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 3",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-03",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0003"
+            }
+          }
+        },
+        {
+          "id": "ST0004",
+          "reference": "StubStore04",
+          "description": "Stub store 4",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000004",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 4",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-04",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0004"
+            }
+          }
+        },
+        {
+          "id": "ST0005",
+          "reference": "StubStore05",
+          "description": "Stub store 5",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000005",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 5",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-05",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0005"
+            }
+          }
+        },
+        {
+          "id": "ST0006",
+          "reference": "StubStore06",
+          "description": "Stub store 6",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000006",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 6",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-06",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0006"
+            }
+          }
+        },
+        {
+          "id": "ST0007",
+          "reference": "StubStore07",
+          "description": "Stub store 7",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000007",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 7",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-07",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0007"
+            }
+          }
+        },
+        {
+          "id": "ST0008",
+          "reference": "StubStore08",
+          "description": "Stub store 8",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000008",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 8",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-08",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0008"
+            }
+          }
+        },
+        {
+          "id": "ST0009",
+          "reference": "StubStore09",
+          "description": "Stub store 9",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000009",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 9",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-09",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0009"
+            }
+          }
+        },
+        {
+          "id": "ST0010",
+          "reference": "StubStore10",
+          "description": "Stub store 10",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000010",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 10",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-10",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0010"
+            }
+          }
+        },
+        {
+          "id": "ST0011",
+          "reference": "StubStore11",
+          "description": "Stub store 11",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000011",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 11",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-11",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0011"
+            }
+          }
+        },
+        {
+          "id": "ST0012",
+          "reference": "StubStore12",
+          "description": "Stub store 12",
+          "merchantId": "StubMerchantA",
+          "shopperStatement": "Stub shop",
+          "phoneNumber": "+31000000012",
+          "status": "active",
+          "address": {
+            "city": "Stub City",
+            "country": "NL",
+            "line1": "Stub Street 12",
+            "postalCode": "0000AA"
+          },
+          "businessLineIds": [
+            "BL0000000000000000000001"
+          ],
+          "splitConfiguration": {
+            "balanceAccountId": "BA0000000000000000000001",
+            "splitConfigurationId": "SC0000000000000000000001"
+          },
+          "externalReferenceId": "stub-ext-12",
+          "_links": {
+            "self": {
+              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/stores/ST0012"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

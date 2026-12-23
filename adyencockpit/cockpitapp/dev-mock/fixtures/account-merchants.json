@@ -1,0 +1,362 @@
+[
+  {
+    "id": "StubMerchant01",
+    "name": "Stub merchant 1",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop1.stub.example"
+  },
+  {
+    "id": "StubMerchant02",
+    "name": "Stub merchant 2",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop2.stub.example"
+  },
+  {
+    "id": "StubMerchant03",
+    "name": "Stub merchant 3",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop3.stub.example"
+  },
+  {
+    "id": "StubMerchant04",
+    "name": "Stub merchant 4",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop4.stub.example"
+  },
+  {
+    "id": "StubMerchant05",
+    "name": "Stub merchant 5",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop5.stub.example"
+  },
+  {
+    "id": "StubMerchant06",
+    "name": "Stub merchant 6",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop6.stub.example"
+  },
+  {
+    "id": "StubMerchant07",
+    "name": "Stub merchant 7",
+    "status": "Inactive",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop7.stub.example"
+  },
+  {
+    "id": "StubMerchant08",
+    "name": "Stub merchant 8",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop8.stub.example"
+  },
+  {
+    "id": "StubMerchant09",
+    "name": "Stub merchant 9",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop9.stub.example"
+  },
+  {
+    "id": "StubMerchant10",
+    "name": "Stub merchant 10",
+    "status": "Closed",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop10.stub.example"
+  },
+  {
+    "id": "StubMerchant11",
+    "name": "Stub merchant 11",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop11.stub.example"
+  },
+  {
+    "id": "StubMerchant12",
+    "name": "Stub merchant 12",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop12.stub.example"
+  },
+  {
+    "id": "StubMerchant13",
+    "name": "Stub merchant 13",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop13.stub.example"
+  },
+  {
+    "id": "StubMerchant14",
+    "name": "Stub merchant 14",
+    "status": "Inactive",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop14.stub.example"
+  },
+  {
+    "id": "StubMerchant15",
+    "name": "Stub merchant 15",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop15.stub.example"
+  },
+  {
+    "id": "StubMerchant16",
+    "name": "Stub merchant 16",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop16.stub.example"
+  },
+  {
+    "id": "StubMerchant17",
+    "name": "Stub merchant 17",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop17.stub.example"
+  },
+  {
+    "id": "StubMerchant18",
+    "name": "Stub merchant 18",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop18.stub.example"
+  },
+  {
+    "id": "StubMerchant19",
+    "name": "Stub merchant 19",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop19.stub.example"
+  },
+  {
+    "id": "StubMerchant20",
+    "name": "Stub merchant 20",
+    "status": "Closed",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop20.stub.example"
+  },
+  {
+    "id": "StubMerchant21",
+    "name": "Stub merchant 21",
+    "status": "Inactive",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop21.stub.example"
+  },
+  {
+    "id": "StubMerchant22",
+    "name": "Stub merchant 22",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop22.stub.example"
+  },
+  {
+    "id": "StubMerchant23",
+    "name": "Stub merchant 23",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop23.stub.example"
+  },
+  {
+    "id": "StubMerchant24",
+    "name": "Stub merchant 24",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop24.stub.example"
+  },
+  {
+    "id": "StubMerchant25",
+    "name": "Stub merchant 25",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop25.stub.example"
+  },
+  {
+    "id": "StubMerchant26",
+    "name": "Stub merchant 26",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop26.stub.example"
+  },
+  {
+    "id": "StubMerchant27",
+    "name": "Stub merchant 27",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop27.stub.example"
+  },
+  {
+    "id": "StubMerchant28",
+    "name": "Stub merchant 28",
+    "status": "Inactive",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop28.stub.example"
+  },
+  {
+    "id": "StubMerchant29",
+    "name": "Stub merchant 29",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop29.stub.example"
+  },
+  {
+    "id": "StubMerchant30",
+    "name": "Stub merchant 30",
+    "status": "Closed",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop30.stub.example"
+  },
+  {
+    "id": "StubMerchant31",
+    "name": "Stub merchant 31",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop31.stub.example"
+  },
+  {
+    "id": "StubMerchant32",
+    "name": "Stub merchant 32",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop32.stub.example"
+  },
+  {
+    "id": "StubMerchant33",
+    "name": "Stub merchant 33",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop33.stub.example"
+  },
+  {
+    "id": "StubMerchant34",
+    "name": "Stub merchant 34",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop34.stub.example"
+  },
+  {
+    "id": "StubMerchant35",
+    "name": "Stub merchant 35",
+    "status": "Inactive",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop35.stub.example"
+  },
+  {
+    "id": "StubMerchant36",
+    "name": "Stub merchant 36",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop36.stub.example"
+  },
+  {
+    "id": "StubMerchant37",
+    "name": "Stub merchant 37",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop37.stub.example"
+  },
+  {
+    "id": "StubMerchant38",
+    "name": "Stub merchant 38",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop38.stub.example"
+  },
+  {
+    "id": "StubMerchant39",
+    "name": "Stub merchant 39",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop39.stub.example"
+  },
+  {
+    "id": "StubMerchant40",
+    "name": "Stub merchant 40",
+    "status": "Closed",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop40.stub.example"
+  },
+  {
+    "id": "StubMerchant41",
+    "name": "Stub merchant 41",
+    "status": "Active",
+    "merchantCity": "Needleville",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop41.stub.example"
+  },
+  {
+    "id": "StubMerchant42",
+    "name": "Stub merchant 42",
+    "status": "Inactive",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop42.stub.example"
+  },
+  {
+    "id": "StubMerchant43",
+    "name": "Stub merchant 43",
+    "status": "Active",
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "shopWebAddress": "https://shop43.stub.example"
+  },
+  {
+    "id": "StubMerchant44",
+    "name": "Stub merchant 44",
+    "status": "Active",
+    "merchantCity": "Example Harbor",
+    "primarySettlementCurrency": "GBP",
+    "shopWebAddress": "https://shop44.stub.example"
+  },
+  {
+    "id": "StubMerchant45",
+    "name": "Stub merchant 45",
+    "status": "Active",
+    "merchantCity": "Stub City",
+    "primarySettlementCurrency": "EUR",
+    "shopWebAddress": "https://shop45.stub.example"
+  }
+]
