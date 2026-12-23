@@ -33,6 +33,25 @@ export function isLoginPageResponse(err: HttpErrorResponse): boolean {
   return text.trimStart().startsWith('<');
 }
 
+/** What the cockpit says for the access refusals; the server's own wording is not shown for these. */
+export const ACCESS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  PERMISSION_DENIED: 'Your cockpit role does not allow this action. Ask a cockpit administrator if you need it.',
+  CROSS_SITE_REQUEST: 'This request did not come from the cockpit page. Open the cockpit in Backoffice and try again.',
+  ORIGIN_NOT_ALLOWED:
+    'This request came from an address the server does not trust. Open the cockpit from Backoffice at its usual address, or ask an administrator to add this address to adyencockpit.security.allowedOrigins.',
+  ORIGIN_ALLOWLIST_EMPTY:
+    'Changes are blocked because no trusted address is configured. An administrator has to set adyencockpit.security.allowedOrigins on the server.',
+  LIVE_STORE_ADMIN_ONLY: 'This action on a live store is reserved for a cockpit administrator.',
+  STORE_NOT_ASSIGNED: 'This store is not assigned to you. Ask a cockpit administrator to assign it.',
+  UNAUTHENTICATED: SESSION_ENDED_MESSAGE,
+  UNKNOWN_STORE: 'This base store does not exist or was removed. Reload the page and pick another store.',
+};
+
+/** The text to show for an envelope: the cockpit's own for an access refusal, else what the server sent. */
+export function messageFor(envelope: ApiError): string {
+  return ACCESS_ERROR_MESSAGES[envelope.code] ?? envelope.message;
+}
+
 function isEnvelope(body: unknown): body is ApiError {
   if (typeof body !== 'object' || body === null) {
     return false;
@@ -50,7 +69,7 @@ export function toApiError(error: unknown): ApiError {
   const headerId = error instanceof HttpErrorResponse ? (error.headers?.get(CORRELATION_ID_HEADER) ?? '') : '';
   if (error instanceof HttpErrorResponse && isEnvelope(error.error)) {
     const envelope = error.error;
-    return { ...envelope, correlationId: envelope.correlationId || headerId };
+    return { ...envelope, message: messageFor(envelope), correlationId: envelope.correlationId || headerId };
   }
   if (error instanceof HttpErrorResponse && isLoginPageResponse(error)) {
     return { code: SESSION_ENDED_CODE, message: SESSION_ENDED_MESSAGE, correlationId: headerId };

@@ -24,10 +24,29 @@
 
     <bean id="adyencockpitRouteRegistry" class="com.adyen.cockpit.api.DefaultCockpitRouteRegistry"/>
 
-    <bean id="adyencockpitAccess" class="com.adyen.cockpit.api.CockpitAccess"/>
+    <!-- Which authorities hold each cockpit permission. Redefine this bean to remap them; the default is the
+         single definition in CockpitPermissions, which the architecture test also checks routes against. -->
+    <bean id="adyencockpitPermissionMatrix" class="com.adyen.cockpit.api.CockpitPermissions"
+          factory-method="defaultMatrix"/>
+
+    <bean id="adyencockpitAccess" class="com.adyen.cockpit.api.CockpitAccess">
+        <property name="permissionMatrix" ref="adyencockpitPermissionMatrix"/>
+    </bean>
+
+    <bean id="adyencockpitOriginPolicy" class="com.adyen.cockpit.servlet.CockpitOriginPolicy">
+        <property name="configurationService" ref="configurationService"/>
+    </bean>
+
+
+    <bean id="adyencockpitStoreAssignmentService" class="com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService">
+        <property name="userService" ref="userService"/>
+        <property name="access" ref="adyencockpitAccess"/>
+    </bean>
 
     <bean id="adyencockpitBootstrapRoute" class="com.adyen.cockpit.api.routes.BootstrapRoute">
         <property name="access" ref="adyencockpitAccess"/>
+        <property name="originPolicy" ref="adyencockpitOriginPolicy"/>
+        <property name="assignmentService" ref="adyencockpitStoreAssignmentService"/>
         <property name="userService" ref="userService"/>
         <property name="baseStoreService" ref="baseStoreService"/>
     </bean>
@@ -47,6 +66,36 @@
     <bean id="adyencockpitSetupRouteParent" abstract="true">
         <property name="setupService" ref="adyencockpitSetupService"/>
         <property name="baseStoreService" ref="baseStoreService"/>
+        <property name="assignmentService" ref="adyencockpitStoreAssignmentService"/>
+        <property name="userService" ref="userService"/>
+    </bean>
+
+    <!-- Only an administrator may change which stores a user or group is assigned to. Registered for both ends
+         of the relation, so the rule holds whichever side is edited and from ImpEx, HAC or an API alike. -->
+    <bean id="adyencockpitStoreAssignmentValidateInterceptor"
+          class="com.adyen.cockpit.access.CockpitStoreAssignmentValidateInterceptor">
+        <property name="userService" ref="userService"/>
+        <property name="typeService" ref="typeService"/>
+    </bean>
+    <!-- The link item of the relation: one bean checks creating, changing and removing a link. -->
+    <bean id="adyencockpitStoreAssignmentLinkInterceptor"
+          class="com.adyen.cockpit.access.CockpitStoreAssignmentLinkInterceptor">
+        <property name="userService" ref="userService"/>
+    </bean>
+    <bean id="adyencockpitStoreAssignmentLinkInterceptorMapping"
+          class="de.hybris.platform.servicelayer.interceptor.impl.InterceptorMapping">
+        <property name="interceptor" ref="adyencockpitStoreAssignmentLinkInterceptor"/>
+        <property name="typeCode" value="AdyenCockpitStoreAssignment"/>
+    </bean>
+    <bean id="adyencockpitPrincipalAssignmentInterceptorMapping"
+          class="de.hybris.platform.servicelayer.interceptor.impl.InterceptorMapping">
+        <property name="interceptor" ref="adyencockpitStoreAssignmentValidateInterceptor"/>
+        <property name="typeCode" value="Principal"/>
+    </bean>
+    <bean id="adyencockpitBaseStoreAssignmentInterceptorMapping"
+          class="de.hybris.platform.servicelayer.interceptor.impl.InterceptorMapping">
+        <property name="interceptor" ref="adyencockpitStoreAssignmentValidateInterceptor"/>
+        <property name="typeCode" value="BaseStore"/>
     </bean>
 
 </beans>

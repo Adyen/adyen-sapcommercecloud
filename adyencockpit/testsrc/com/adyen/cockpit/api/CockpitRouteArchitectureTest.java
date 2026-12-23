@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -50,14 +51,55 @@ public class CockpitRouteArchitectureTest
 				"POST /setup/merchant-account", "POST /setup/provision")));
 	}
 
+	/** The permission matrix as the Spring file wires it: the one every route must draw its permission from. */
+	private Map<String, Set<String>> matrixOfSpringFile() throws Exception
+	{
+		final DefaultListableBeanFactory factory = new DefaultListableBeanFactory();
+		new XmlBeanDefinitionReader(factory).loadBeanDefinitions(springFile());
+		@SuppressWarnings("unchecked")
+		final Map<String, Set<String>> matrix = (Map<String, Set<String>>) factory.getBean("adyencockpitPermissionMatrix");
+		return matrix;
+	}
+
+	/** Routes whose permission is neither AUTHENTICATED nor a key of the matrix, as messages. */
+	private static List<String> undeclaredPermissions(final List<? extends CockpitRoute> routes,
+			final Map<String, Set<String>> matrix)
+	{
+		return routes.stream()
+				.filter(r -> !CockpitRoute.AUTHENTICATED.equals(r.permission()) && !matrix.containsKey(r.permission()))
+				.map(r -> r + " declares '" + r.permission() + "', which is not in the permission matrix").toList();
+	}
+
 	@Test
-	public void setupRoutesDeclareTheAuditActionsAndTheAdministratorAuthority() throws Exception
+	public void everyRoutePermissionIsAuthenticatedOrAKeyOfTheWiredMatrix() throws Exception
+	{
+		final Map<String, Set<String>> matrix = matrixOfSpringFile();
+		assertEquals(CockpitPermissions.defaultMatrix(), matrix);
+		assertEquals(List.of(), undeclaredPermissions(routesOfSpringFile(), matrix));
+		assertEquals(List.of(), authenticatedOutsideBootstrap(routesOfSpringFile()));
+	}
+
+	@Test
+	public void aRouteWithAPermissionOutsideTheMatrixIsReported() throws Exception
+	{
+		final List<String> reported = undeclaredPermissions(List.of(
+				new CockpitRouteRegistryTest.Stub(Method.GET, "/a", "ROLE_ADMINGROUP", false, null),
+				new CockpitRouteRegistryTest.Stub(Method.GET, "/b", CockpitPermissions.READ, false, null),
+				new CockpitRouteRegistryTest.Stub(Method.GET, "/c", CockpitRoute.AUTHENTICATED, false, null)),
+				matrixOfSpringFile());
+		assertEquals(1, reported.size());
+		assertTrue(reported.toString(), reported.get(0).contains("GET /a"));
+	}
+
+	@Test
+	public void setupReadsNeedTheReadPermissionAndWritesTheCredentialsPermission() throws Exception
 	{
 		for (final CockpitRoute route : routesOfSpringFile())
 		{
 			if (route.path().startsWith("/setup/"))
 			{
-				assertEquals(route.toString(), "ROLE_ADMINGROUP", route.permission());
+				assertEquals(route.toString(), route.write() ? CockpitPermissions.CREDENTIALS : CockpitPermissions.READ,
+						route.permission());
 				assertEquals(route.toString(), route.method() != Method.GET, route.write());
 				assertEquals(route.toString(), false, route.dangerous());
 			}
@@ -95,9 +137,59 @@ public class CockpitRouteArchitectureTest
 		assertTrue(violations.toString(), has(violations, "GET /d/{x}", "duplicates"));
 		assertTrue(violations.toString(), has(violations, "GET /d/{y}", "duplicates"));
 		assertTrue(violations.toString(), has(violations, "GET /e", "dangerous but not a write"));
+		assertTrue(violations.toString(), has(violations, "GET /e", "dangerous but declares no store variable"));
 		assertEquals("the same path with another method is not a duplicate", 0,
 				violations.stream().filter(v -> v.contains("POST /d/{x}")).count());
-		assertEquals(6, violations.size());
+		assertEquals(7, violations.size());
+	}
+
+	@Test
+	public void aDangerousRouteWithoutAStoreVariableIsReportedAndOneWithAStoreIsNot()
+	{
+		final CockpitRoute withoutStore = new AbstractCockpitRoute(Method.POST, "/f", "ROLE_X", true, true, "f.act")
+		{
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+		final CockpitRoute withStore = new AbstractCockpitRoute(Method.POST, "/g/{store}", "ROLE_X", true, true, "g.act")
+		{
+			{
+				storeVariable("store");
+			}
+
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+		final List<String> violations = new CockpitRouteRules().violations(List.of(withoutStore, withStore));
+		assertEquals(violations.toString(), 1, violations.size());
+		assertTrue(violations.toString(), has(violations, "POST /f", "declares no store variable"));
+	}
+
+	@Test
+	public void authenticatedIsAllowedOnlyForTheBootstrapRoute() throws Exception
+	{
+		for (final CockpitRoute route : routesOfSpringFile())
+		{
+			assertEquals(route.toString(), "GET /bootstrap".equals(route.method() + " " + route.path()),
+					CockpitRoute.AUTHENTICATED.equals(route.permission()));
+		}
+		final List<CockpitRoute> other = List.of(
+				new CockpitRouteRegistryTest.Stub(Method.GET, "/a", CockpitRoute.AUTHENTICATED, false, null),
+				new CockpitRouteRegistryTest.Stub(Method.GET, "/bootstrap", CockpitRoute.AUTHENTICATED, false, null));
+		assertEquals(List.of("GET /a"), authenticatedOutsideBootstrap(other));
+	}
+
+	/** Routes other than GET /bootstrap that declare AUTHENTICATED, which would skip the permission matrix. */
+	private static List<String> authenticatedOutsideBootstrap(final List<? extends CockpitRoute> routes)
+	{
+		return routes.stream().filter(r -> CockpitRoute.AUTHENTICATED.equals(r.permission()))
+				.map(CockpitRoute::toString).filter(name -> !name.equals("GET /bootstrap")).toList();
 	}
 
 	@Test
@@ -115,7 +207,7 @@ public class CockpitRouteArchitectureTest
 
 	/** Names a property or constructor argument must never use: metadata comes from the constructor only. */
 	private static final Set<String> METADATA_PROPERTIES = Set.of("method", "path", "permission", "write", "dangerous",
-			"auditAction");
+			"auditAction", "storeVariable");
 
 	private List<CockpitRoute> routesOfSpringFile() throws Exception
 	{

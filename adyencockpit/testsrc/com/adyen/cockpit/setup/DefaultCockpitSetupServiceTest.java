@@ -272,11 +272,13 @@ public class DefaultCockpitSetupServiceTest
 		assertTrue(response.detail().contains("electronics"));
 	}
 
+	/** As in adyenv6core, which sends the payments of a store with no mode to live. */
 	@Test
-	public void aStoreWithNoModeIsTreatedAsTest()
+	public void aStoreWithNoModeIsTreatedAsLive()
 	{
 		when(store.getAdyenTestMode()).thenReturn(null);
-		assertEquals(ManagementApiClient.TEST_ENDPOINT, adyen.endpointFor(store));
+		assertEquals(ManagementApiClient.LIVE_ENDPOINT, adyen.endpointFor(store));
+		assertFalse("Setup must show such a store as live", service.describe(store).testMode());
 	}
 
 	/**

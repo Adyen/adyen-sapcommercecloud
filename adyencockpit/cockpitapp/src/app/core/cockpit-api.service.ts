@@ -12,6 +12,14 @@ export interface Bootstrap {
   /** Whether the user may connect stores; the setup endpoints refuse anyone else. */
   admin: boolean;
   stores: StoreSetup[];
+  /** Cockpit permissions the user holds; absent from an older server, which means none. */
+  permissions?: string[];
+  /** May run dangerous actions on live stores. */
+  cockpitAdmin?: boolean;
+  security?: {
+    /** False means the server refuses every write. */
+    originAllowlistConfigured: boolean;
+  };
 }
 
 @Injectable({ providedIn: 'root' })

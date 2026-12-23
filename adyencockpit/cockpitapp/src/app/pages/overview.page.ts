@@ -4,13 +4,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of } from 'rxjs';
 
 import { BAlert, BButton, BCard, BCell, BDataGrid, BDataGridColumn, BPageHeader, BStructuredList, BTag } from '../bento';
+import { AllowlistWarning } from './write-blocked.component';
 import { Bootstrap, CockpitApiService, StoreSetup } from '../core/cockpit-api.service';
 
 type Load = { state: 'loading' } | { state: 'ready'; data: Bootstrap } | { state: 'failed'; message: string };
 
 @Component({
   selector: 'adyen-overview-page',
-  imports: [RouterLink, BAlert, BButton, BCard, BCell, BDataGrid, BPageHeader, BStructuredList, BTag],
+  imports: [RouterLink, AllowlistWarning, BAlert, BButton, BCard, BCell, BDataGrid, BPageHeader, BStructuredList, BTag],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'b-page', style: 'display: block;' },
   template: `
@@ -22,6 +23,7 @@ type Load = { state: 'loading' } | { state: 'ready'; data: Bootstrap } | { state
         <b-alert variant="critical" title="The cockpit could not reach SAP Commerce">{{ failure() }}</b-alert>
       }
       @default {
+        <adyen-allowlist-warning />
         @if (unconfigured() > 0) {
           <b-alert variant="warning" title="Adyen is not configured for every store">
             {{ unconfigured() }} of {{ stores().length }} base stores have no Management API key yet.

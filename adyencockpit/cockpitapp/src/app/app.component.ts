@@ -5,11 +5,14 @@ import { catchError, filter, map, of } from 'rxjs';
 
 import { BIcon } from './bento';
 import { CockpitApiService } from './core/cockpit-api.service';
+import { PERMISSION, Permissions } from './core/permissions';
 
 interface NavItem {
   label: string;
   icon: string;
   path: string;
+  /** Shown only to a user holding this permission. */
+  requires?: string;
 }
 
 interface NavSection {
@@ -58,7 +61,7 @@ interface NavSection {
       <div class="b-drawer app__content">
         <aside class="b-drawer__drawer" aria-label="Main navigation">
           <div class="app-sidebar__navigation">
-            @for (section of navigation; track section.title) {
+            @for (section of visibleNavigation(); track section.title) {
               <nav class="b-navigation-menu" [attr.aria-label]="section.title">
                 <div class="b-navigation-menu__header">
                   <p class="b-typography b-navigation-menu__title b-typography--caption b-typography--caption-stronger">{{ section.title }}</p>
@@ -96,11 +99,21 @@ export class AppComponent {
       title: 'Pages',
       items: [
         { label: 'Overview', icon: 'home', path: '/' },
-        { label: 'Connect Adyen', icon: 'key', path: '/setup' },
+        { label: 'Connect Adyen', icon: 'key', path: '/setup', requires: PERMISSION.credentials },
       ],
     },
     { title: 'Design system', items: [{ label: 'Components', icon: 'grid', path: '/components' }] },
   ];
+
+  private readonly permissions = inject(Permissions);
+
+  /** A user without the permission does not see the entry; the route itself stays reachable and read-only. */
+  protected readonly visibleNavigation = computed(() =>
+    this.navigation.map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.requires || this.permissions.can(item.requires)),
+    })),
+  );
 
   // toSignal rethrows a stream error on every read, which would abort rendering of the whole frame.
   // The page reports a failed bootstrap; the shell just goes without the avatar.

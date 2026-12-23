@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { BAlert, BButton, BInputField, BTag } from '../../bento';
+import { PERMISSION, Permissions } from '../../core/permissions';
 import { SetupApiService, describeFailure } from '../../core/setup-api.service';
 import { CredentialCheck, StoreSetupView } from '../../core/setup.types';
 
@@ -52,10 +53,13 @@ const REQUIRED_ROLES = [
                    [mono]="true" placeholder="AQE…" [formControl]="key" />
 
     <div class="actions">
-      <button bButton type="button" [loading]="saving()" [disabled]="saving()" (click)="save()">
+      <button bButton type="button" [loading]="saving()" [disabled]="saving() || !!blockedReason()" (click)="save()">
         {{ saving() ? 'Checking with Adyen…' : 'Check and save' }}
       </button>
     </div>
+    @if (blockedReason(); as reason) {
+      <p class="b-typography b-typography--caption b-typography--secondary" style="margin: 0;" data-blocked-reason>{{ reason }}</p>
+    }
 
     @if (error(); as message) {
       <b-alert variant="critical" title="The key could not be checked">{{ message }}</b-alert>
@@ -83,6 +87,7 @@ const REQUIRED_ROLES = [
 })
 export class ManagementKeyStep {
   private readonly api = inject(SetupApiService);
+  private readonly permissions = inject(Permissions);
 
   readonly store = input.required<StoreSetupView>();
   readonly saved = output<void>();
@@ -92,6 +97,8 @@ export class ManagementKeyStep {
   protected readonly saving = signal(false);
   protected readonly check = signal<CredentialCheck | null>(null);
   protected readonly error = signal<string | null>(null);
+
+  protected readonly blockedReason = computed(() => this.permissions.writeBlockedReason(PERMISSION.credentials));
 
   protected readonly environment = computed(() => (this.store().testMode ? 'test' : 'live'));
 
@@ -149,6 +156,9 @@ export class ManagementKeyStep {
   });
 
   protected save(): void {
+    if (this.blockedReason()) {
+      return;
+    }
     const uid = this.store().uid;
     this.saving.set(true);
     this.error.set(null);

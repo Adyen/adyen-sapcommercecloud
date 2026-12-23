@@ -1,7 +1,7 @@
 package com.adyen.cockpit.api;
 
 /**
- * Every error code of the cockpit API with the HTTP status it answers (ADR 0002). Provider failures never
+ * Every error code of the cockpit API with the HTTP status it answers (the API error envelope). Provider failures never
  * answer 401 or 403: the SPA reads 401 as an ended Backoffice session and 403 as the user's own missing
  * permission.
  */
@@ -12,7 +12,19 @@ public enum ErrorCode
 	CONFIRMATION_REQUIRED(400),
 	/** Reserved: the retyped {@code confirmation.storeName} does not match the store; not thrown yet. */
 	STORE_NAME_MISMATCH(400),
+	/** No Backoffice session, or an anonymous one; the SPA reads it as an ended session. */
+	UNAUTHENTICATED(401),
 	PERMISSION_DENIED(403),
+	/** A read or write that the browser reports as coming from another site ({@code Sec-Fetch-Site}). */
+	CROSS_SITE_REQUEST(403),
+	/** A write whose {@code Origin} is missing or not on {@code adyencockpit.security.allowedOrigins}. */
+	ORIGIN_NOT_ALLOWED(403),
+	/** {@code adyencockpit.security.allowedOrigins} is empty, so every write is refused. */
+	ORIGIN_ALLOWLIST_EMPTY(403),
+	/** A store-scoped route called for a store that is not assigned to the configurator. */
+	STORE_NOT_ASSIGNED(403),
+	/** A dangerous action on a live store is for cockpit administrators only. */
+	LIVE_STORE_ADMIN_ONLY(403),
 	UNKNOWN_ENDPOINT(404),
 	UNKNOWN_STORE(404),
 	OPERATION_IN_PROGRESS(409),

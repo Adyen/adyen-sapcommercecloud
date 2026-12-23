@@ -14,8 +14,10 @@ import { catchError, map, of } from 'rxjs';
 
 import { BAlert, BButton, BCard, BPageHeader, BSelect, BSelectOption, BTag } from '../../bento';
 import { CockpitApiService } from '../../core/cockpit-api.service';
+import { CREDENTIALS_REQUIRED_MESSAGE, PERMISSION, Permissions } from '../../core/permissions';
 import { SetupApiService, describeFailure } from '../../core/setup-api.service';
 import { SetupStores, StoreSetupView, isConnected } from '../../core/setup.types';
+import { AllowlistWarning } from '../write-blocked.component';
 import { ManagementKeyStep } from './management-key.step';
 import { MerchantAccountStep } from './merchant-account.step';
 import { Readiness } from './readiness.component';
@@ -36,7 +38,7 @@ const NEXT: Record<StepId, string> = {
  */
 @Component({
   selector: 'adyen-setup-page',
-  imports: [FormsModule, BAlert, BButton, BCard, BPageHeader, BSelect, BTag, ManagementKeyStep, MerchantAccountStep, Readiness, StorefrontStep],
+  imports: [FormsModule, BAlert, BButton, BCard, BPageHeader, BSelect, BTag, AllowlistWarning, ManagementKeyStep, MerchantAccountStep, Readiness, StorefrontStep],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'b-page', style: 'display: block;' },
   styles: [`
@@ -54,11 +56,15 @@ const NEXT: Record<StepId, string> = {
 
     <div class="announcer" aria-live="polite">{{ announcement() }}</div>
 
-    @if (admin() === false) {
-      <b-alert variant="warning" title="An administrator has to do this">
-        Connecting a store to Adyen writes credentials into its configuration, so it needs a member of admingroup.
+    <adyen-allowlist-warning />
+
+    @if (!canChange()) {
+      <b-alert variant="highlight" title="You can look, not change" style="margin-bottom: var(--b-spacer-070);">
+        {{ credentialsRequired }}
       </b-alert>
-    } @else if (loadError(); as message) {
+    }
+
+    @if (loadError(); as message) {
       <b-alert variant="critical" title="The setup could not be loaded">{{ message }}
         <div bAlertActions><button bButton type="button" variant="secondary" [condensed]="true" (click)="reload(null)">Try again</button></div>
       </b-alert>
@@ -118,13 +124,16 @@ export class SetupPage {
 
   private readonly bootstrap = toSignal(
     inject(CockpitApiService).bootstrap$.pipe(
-      map((b) => ({ user: b.user, admin: b.admin as boolean | null })),
-      catchError(() => of({ user: null, admin: null })),
+      map((b) => ({ user: b.user })),
+      catchError(() => of({ user: null })),
     ),
-    { initialValue: { user: null, admin: null } },
+    { initialValue: { user: null } },
   );
 
-  protected readonly admin = computed(() => this.bootstrap().admin);
+  private readonly permissions = inject(Permissions);
+  protected readonly credentialsRequired = CREDENTIALS_REQUIRED_MESSAGE;
+  /** Until the server has answered nothing may be changed, so the notice also shows while loading. */
+  protected readonly canChange = computed(() => this.permissions.can(PERMISSION.credentials));
   protected readonly greeting = computed(() => {
     const user = this.bootstrap().user;
     return user ? `Welcome, ${user}!` : 'Connect Adyen';

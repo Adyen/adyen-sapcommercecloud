@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { BAlert, BButton, BInputField, BSelect, BSelectOption, BStatus, BStructuredList } from '../../bento';
+import { PERMISSION, Permissions } from '../../core/permissions';
 import { SetupApiService, describeFailure, isRefusedUpFront } from '../../core/setup-api.service';
 import { ProvisionReport, ProvisionStep, StoreSetupView, isConnected } from '../../core/setup.types';
 
@@ -74,10 +75,13 @@ function normaliseOrigin(value: string): string | null {
       }
 
       <div class="actions">
-        <button bButton type="button" [loading]="running()" [disabled]="running() || !canRun()" (click)="run()">
+        <button bButton type="button" [loading]="running()" [disabled]="running() || !canRun() || !!blockedReason()" (click)="run()">
           {{ running() ? 'Creating at Adyen…' : 'Create credentials' }}
         </button>
       </div>
+      @if (blockedReason(); as reason) {
+        <p class="b-typography b-typography--caption b-typography--secondary" style="margin: 0;" data-blocked-reason>{{ reason }}</p>
+      }
 
       @if (failure(); as problem) {
         <b-alert variant="critical" [title]="problem.title">{{ problem.message }}</b-alert>
@@ -109,6 +113,7 @@ function normaliseOrigin(value: string): string | null {
 })
 export class StorefrontStep {
   private readonly api = inject(SetupApiService);
+  private readonly permissions = inject(Permissions);
 
   readonly store = input.required<StoreSetupView>();
   readonly notificationPath = input.required<string>();
@@ -128,6 +133,7 @@ export class StorefrontStep {
   protected readonly report = signal<ProvisionReport | null>(null);
   protected readonly failure = signal<{ title: string; message: string } | null>(null);
 
+  protected readonly blockedReason = computed(() => this.permissions.writeBlockedReason(PERMISSION.credentials));
   protected readonly ready = computed(() => this.store().hasManagementKey && !!this.store().merchantAccount);
   protected readonly alreadyConnected = computed(() => isConnected(this.store()));
   protected readonly partlyConnected = computed(() => {
@@ -187,7 +193,7 @@ export class StorefrontStep {
 
   protected run(): void {
     const origin = this.normalisedOrigin();
-    if (this.running() || !origin || !this.canRun()) {
+    if (this.running() || !origin || !this.canRun() || this.blockedReason()) {
       return;
     }
     const uid = this.store().uid;

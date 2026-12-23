@@ -26,6 +26,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.adyen.cockpit.api.AbstractCockpitRoute;
 import com.adyen.cockpit.api.CockpitApiException;
+import com.adyen.cockpit.api.CockpitPermissions;
 import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.CockpitRoute;
@@ -69,8 +70,13 @@ public class AdyenCockpitApiServletTest
 
 	private static TestRoute dangerousRoute()
 	{
-		return new TestRoute(CockpitRoute.Method.POST, "/danger", ADMIN, true, true,
-				r -> CockpitResponse.ok(Map.of("done", true)));
+		return new TestRoute(CockpitRoute.Method.POST, "/danger/{store}", ADMIN, true, true,
+				r -> CockpitResponse.ok(Map.of("done", true)))
+		{
+			{
+				storeVariable("store");
+			}
+		};
 	}
 
 	@After
@@ -126,9 +132,9 @@ public class AdyenCockpitApiServletTest
 	public void missingPermissionAnswers403WithEnvelopeAndNeverRunsTheHandler() throws IOException
 	{
 		signIn("ROLE_BACKOFFICEADMINGROUP");
-		final TestRoute route = readRoute("/secret", ADMIN);
+		final TestRoute route = readRoute("/secret", CockpitPermissions.SYSTEM);
 		final JsonNode body = error(call(servlet(List.of(route)), get("/secret")), 403, "PERMISSION_DENIED");
-		assertEquals("This action requires a Backoffice administrator.", body.get("message").asText());
+		assertEquals("You do not have permission to do this.", body.get("message").asText());
 		assertEquals(0, route.calls.get());
 	}
 
@@ -150,19 +156,27 @@ public class AdyenCockpitApiServletTest
 	}
 
 	@Test
-	public void missingOtherPermissionUsesTheGenericMessage() throws IOException
+	public void permissionOutsideTheMatrixIsDeniedToEveryoneButAdmingroup() throws IOException
 	{
-		signIn(ADMIN);
-		final JsonNode body = error(call(servlet(List.of(readRoute("/other", "ROLE_OTHER"))), get("/other")), 403,
-				"PERMISSION_DENIED");
+		signIn(CockpitPermissions.ADMIN_AUTHORITY);
+		final JsonNode body = error(call(servlet(List.of(readRoute("/other", "adyencockpit.unknown"))), get("/other")),
+				403, "PERMISSION_DENIED");
 		assertEquals("You do not have permission to do this.", body.get("message").asText());
 	}
 
 	@Test
-	public void noAuthenticationAnswers403EvenForAuthenticatedOnlyRoutes() throws IOException
+	public void admingroupHoldsEvenAPermissionThatIsNotInTheMatrix() throws IOException
 	{
-		error(call(servlet(List.of(readRoute("/open", CockpitRoute.AUTHENTICATED))), get("/open")), 403,
-				"PERMISSION_DENIED");
+		signIn(ADMIN);
+		assertEquals(200, call(servlet(List.of(readRoute("/other", "adyencockpit.unknown"))), get("/other")).getStatus());
+	}
+
+	@Test
+	public void noAuthenticationAnswers401EvenForAuthenticatedOnlyRoutes() throws IOException
+	{
+		final TestRoute route = readRoute("/open", CockpitRoute.AUTHENTICATED);
+		error(call(servlet(List.of(route)), get("/open")), 401, "UNAUTHENTICATED");
+		assertEquals(0, route.calls.get());
 	}
 
 	@Test
@@ -207,6 +221,7 @@ public class AdyenCockpitApiServletTest
 				r -> CockpitResponse.ok(Map.of("w", 1)));
 		final MockHttpServletRequest request = post("/w", "{}");
 		request.addHeader("Sec-Fetch-Site", "same-origin");
+		request.addHeader("Origin", ServletTestSupport.ALLOWED_ORIGIN);
 		assertEquals(200, call(servlet(List.of(route)), request).getStatus());
 	}
 
@@ -224,7 +239,7 @@ public class AdyenCockpitApiServletTest
 	private void assertConfirmationRequired(final String requestBody) throws IOException
 	{
 		final TestRoute route = dangerousRoute();
-		final JsonNode body = error(call(servlet(List.of(route)), post("/danger", requestBody)), 400,
+		final JsonNode body = error(call(servlet(List.of(route)), post("/danger/us", requestBody)), 400,
 				"CONFIRMATION_REQUIRED");
 		assertEquals("confirmation", body.get("field").asText());
 		assertEquals("Confirm this action to continue.", body.get("message").asText());
@@ -234,7 +249,7 @@ public class AdyenCockpitApiServletTest
 	private void assertReasonRequired(final String requestBody) throws IOException
 	{
 		final TestRoute route = dangerousRoute();
-		final JsonNode body = error(call(servlet(List.of(route)), post("/danger", requestBody)), 400, "REASON_REQUIRED");
+		final JsonNode body = error(call(servlet(List.of(route)), post("/danger/us", requestBody)), 400, "REASON_REQUIRED");
 		assertEquals("confirmation.reason", body.get("field").asText());
 		assertEquals("Give a reason for this action.", body.get("message").asText());
 		assertEquals(0, route.calls.get());
@@ -296,11 +311,16 @@ public class AdyenCockpitApiServletTest
 	public void dangerousRouteWithConfirmationRunsTheHandlerWhichCanStillReadTheBody() throws IOException
 	{
 		signIn(ADMIN);
-		final TestRoute route = new TestRoute(CockpitRoute.Method.POST, "/danger", ADMIN, true, true,
+		final TestRoute route = new TestRoute(CockpitRoute.Method.POST, "/danger/{store}", ADMIN, true, true,
 				r -> CockpitResponse.ok(Map.of("value", r.json().get("value").asInt(), "reason",
-						r.json().get("confirmation").get("reason").asText())));
+						r.json().get("confirmation").get("reason").asText())))
+		{
+			{
+				storeVariable("store");
+			}
+		};
 		final MockHttpServletResponse response = call(servlet(List.of(route)),
-				post("/danger", "{\"confirmation\":{\"reason\":\"rotate key\"},\"value\":1}"));
+				post("/danger/us", "{\"confirmation\":{\"reason\":\"rotate key\"},\"value\":1}"));
 		assertEquals(200, response.getStatus());
 		assertEquals(json("{\"value\":1,\"reason\":\"rotate key\"}"), json(response));
 		assertEquals(1, route.calls.get());
@@ -312,7 +332,7 @@ public class AdyenCockpitApiServletTest
 		signIn(ADMIN);
 		final TestRoute route = dangerousRoute();
 		final MockHttpServletResponse response = call(servlet(List.of(route)),
-				post("/danger", "{\"confirmation\":{\"reason\":\"rotate\",\"storeName\":\"anything\"}}"));
+				post("/danger/us", "{\"confirmation\":{\"reason\":\"rotate\",\"storeName\":\"anything\"}}"));
 		assertEquals(200, response.getStatus());
 		assertEquals(1, route.calls.get());
 	}
@@ -383,7 +403,13 @@ public class AdyenCockpitApiServletTest
 		expected.put(ErrorCode.REASON_REQUIRED, 400);
 		expected.put(ErrorCode.CONFIRMATION_REQUIRED, 400);
 		expected.put(ErrorCode.STORE_NAME_MISMATCH, 400);
+		expected.put(ErrorCode.UNAUTHENTICATED, 401);
 		expected.put(ErrorCode.PERMISSION_DENIED, 403);
+		expected.put(ErrorCode.CROSS_SITE_REQUEST, 403);
+		expected.put(ErrorCode.ORIGIN_NOT_ALLOWED, 403);
+		expected.put(ErrorCode.ORIGIN_ALLOWLIST_EMPTY, 403);
+		expected.put(ErrorCode.LIVE_STORE_ADMIN_ONLY, 403);
+		expected.put(ErrorCode.STORE_NOT_ASSIGNED, 403);
 		expected.put(ErrorCode.UNKNOWN_ENDPOINT, 404);
 		expected.put(ErrorCode.UNKNOWN_STORE, 404);
 		expected.put(ErrorCode.OPERATION_IN_PROGRESS, 409);
@@ -520,14 +546,14 @@ public class AdyenCockpitApiServletTest
 	}
 
 	@Test
-	public void anonymousTokenIsNotAuthenticatedAndGets403OnAnyRoute() throws IOException
+	public void anonymousTokenIsNotAuthenticatedAndGets401OnAnyRoute() throws IOException
 	{
 		SecurityContextHolder.getContext().setAuthentication(new org.springframework.security.authentication.AnonymousAuthenticationToken(
 				"key", "anonymousUser", org.springframework.security.core.authority.AuthorityUtils.createAuthorityList(ADMIN)));
 		final AdyenCockpitApiServlet servlet = servlet(
 				List.of(readRoute("/open", CockpitRoute.AUTHENTICATED), readRoute("/admin", ADMIN)));
-		error(call(servlet, get("/open")), 403, "PERMISSION_DENIED");
-		error(call(servlet, get("/admin")), 403, "PERMISSION_DENIED");
+		error(call(servlet, get("/open")), 401, "UNAUTHENTICATED");
+		error(call(servlet, get("/admin")), 401, "UNAUTHENTICATED");
 	}
 
 	@Test
@@ -605,7 +631,7 @@ public class AdyenCockpitApiServletTest
 	{
 		signIn(ADMIN);
 		final TestRoute route = dangerousRoute();
-		final MockHttpServletRequest request = post("/danger", "{}");
+		final MockHttpServletRequest request = post("/danger/us", "{}");
 		request.setContent(new byte[CockpitRequest.MAX_BODY_BYTES + 1]);
 		final JsonNode body = error(call(servlet(List.of(route)), request), 413, "PAYLOAD_TOO_LARGE");
 		assertEquals("body", body.get("field").asText());
@@ -644,6 +670,433 @@ public class AdyenCockpitApiServletTest
 		final TestRoute route = new TestRoute(CockpitRoute.Method.POST, "/empty", ADMIN, true, false,
 				r -> CockpitResponse.ok(Map.of("json", r.json() == null, "obj", r.body(Map.class) == null)));
 		assertEquals(json("{\"json\":true,\"obj\":true}"), json(call(servlet(List.of(route)), post("/empty", ""))));
+	}
+
+	// ---- Origin allowlist
+
+	private TestRoute writeRoute()
+	{
+		return new TestRoute(CockpitRoute.Method.POST, "/w", ADMIN, true, false, r -> CockpitResponse.ok(Map.of("w", 1)));
+	}
+
+	private MockHttpServletResponse writeWith(final String allowlist, final String origin, final String fetchSite,
+			final TestRoute route) throws IOException
+	{
+		signIn(ADMIN);
+		final MockHttpServletRequest request = post("/w", "{}");
+		if (origin != null)
+		{
+			request.addHeader("Origin", origin);
+		}
+		if (fetchSite != null)
+		{
+			request.addHeader("Sec-Fetch-Site", fetchSite);
+		}
+		return call(servlet(new DefaultCockpitRouteRegistry(List.of(route)), ServletTestSupport.policy(allowlist), ServletTestSupport.anyStoreIsATestStore()),
+				request);
+	}
+
+	@Test
+	public void writeFromAnAllowlistedOriginPasses() throws IOException
+	{
+		final TestRoute route = writeRoute();
+		assertEquals(200, writeWith("https://backoffice.example.com", "https://backoffice.example.com", "same-origin",
+				route).getStatus());
+		assertEquals(1, route.calls.get());
+	}
+
+	@Test
+	public void writeFromAForeignOriginAnswers403AndNeverRunsTheHandler() throws IOException
+	{
+		final TestRoute route = writeRoute();
+		error(writeWith("https://backoffice.example.com", "https://evil.example.org", "same-origin", route), 403,
+				"ORIGIN_NOT_ALLOWED");
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void writeWithTheLiteralNullOriginAnswers403() throws IOException
+	{
+		final TestRoute route = writeRoute();
+		error(writeWith("https://backoffice.example.com", "null", null, route), 403, "ORIGIN_NOT_ALLOWED");
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void writeWithoutOriginPassesOnlyWhenSecFetchSiteIsAbsent() throws IOException
+	{
+		final TestRoute route = writeRoute();
+		assertEquals(200, writeWith("https://backoffice.example.com", null, null, route).getStatus());
+		error(writeWith("https://backoffice.example.com", null, "same-origin", route), 403, "ORIGIN_NOT_ALLOWED");
+		assertEquals(1, route.calls.get());
+	}
+
+	@Test
+	public void emptyAllowlistRefusesEveryWriteEvenWithoutOriginAndLogsOnce() throws IOException
+	{
+		final java.util.List<String> logged = new java.util.ArrayList<>();
+		final com.adyen.cockpit.servlet.CockpitOriginPolicy policy = new com.adyen.cockpit.servlet.CockpitOriginPolicy()
+		{
+			@Override
+			protected void logConfiguration(final String message)
+			{
+				logged.add(message);
+			}
+		};
+		policy.setConfigurationService(ServletTestSupport.configurationService(""));
+		final TestRoute route = writeRoute();
+		signIn(ADMIN);
+		final AdyenCockpitApiServlet servlet = servlet(new DefaultCockpitRouteRegistry(List.of(route)), policy, ServletTestSupport.anyStoreIsATestStore());
+		for (int i = 0; i < 3; i++)
+		{
+			final MockHttpServletRequest request = post("/w", "{}");
+			if (i == 1)
+			{
+				request.addHeader("Origin", "https://backoffice.example.com");
+			}
+			final JsonNode body = error(call(servlet, request), 403, "ORIGIN_ALLOWLIST_EMPTY");
+			assertTrue(body.get("message").asText().contains("adyencockpit.security.allowedOrigins"));
+		}
+		assertEquals(1, logged.size());
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void originIsNeverComparedWithHost() throws IOException
+	{
+		final TestRoute route = writeRoute();
+		signIn(ADMIN);
+		final MockHttpServletRequest request = post("/w", "{}");
+		request.setServerName("node-3.internal.example.net");
+		request.setServerPort(9002);
+		request.addHeader("Host", "node-3.internal.example.net:9002");
+		request.addHeader("Origin", "https://backoffice.example.com");
+		assertEquals(200, call(servlet(new DefaultCockpitRouteRegistry(List.of(route)),
+				ServletTestSupport.policy("https://backoffice.example.com"), ServletTestSupport.anyStoreIsATestStore()), request).getStatus());
+
+		final MockHttpServletRequest sameHost = post("/w", "{}");
+		sameHost.addHeader("Host", "node-3.internal.example.net:9002");
+		sameHost.addHeader("Origin", "https://node-3.internal.example.net:9002");
+		error(call(servlet(new DefaultCockpitRouteRegistry(List.of(route)),
+				ServletTestSupport.policy("https://backoffice.example.com"), ServletTestSupport.anyStoreIsATestStore()), sameHost), 403, "ORIGIN_NOT_ALLOWED");
+	}
+
+	@Test
+	public void originsAreNormalisedOnBothSides() throws IOException
+	{
+		final String allowlist = " HTTPS://Backoffice.Example.com:443/ , http://plain.example.com:80, https://alt.example.com:8443 ,not-an-origin";
+		final TestRoute route = writeRoute();
+		for (final String origin : new String[] { "https://backoffice.example.com", "https://BACKOFFICE.example.com:443/",
+				"http://plain.example.com", "https://alt.example.com:8443" })
+		{
+			assertEquals(origin, 200, writeWith(allowlist, origin, "same-origin", route).getStatus());
+		}
+		for (final String origin : new String[] { "https://alt.example.com", "http://backoffice.example.com",
+				"https://backoffice.example.com:8443", "not-an-origin" })
+		{
+			error(writeWith(allowlist, origin, "same-origin", route), 403, "ORIGIN_NOT_ALLOWED");
+		}
+	}
+
+	@Test
+	public void readRoutesAreNotSubjectToTheOriginRule() throws IOException
+	{
+		signIn(ADMIN);
+		final MockHttpServletRequest request = get("/known");
+		request.addHeader("Origin", "https://evil.example.org");
+		assertEquals(200, call(servlet(List.of(readRoute("/known", ADMIN))), request).getStatus());
+	}
+
+	@Test
+	public void untrustedContentTypeIsRefusedBeforeTheOriginIsLookedAt() throws IOException
+	{
+		signIn(ADMIN);
+		final MockHttpServletRequest request = post("/w", "{}");
+		request.setContentType("text/plain");
+		request.addHeader("Origin", "https://evil.example.org");
+		error(call(servlet(List.of(writeRoute())), request), 415, "UNTRUSTED_WRITE");
+	}
+
+	// ---- Origin policy: what is logged
+
+	private static class CapturingPolicy extends CockpitOriginPolicy
+	{
+		final java.util.List<String> logged = new java.util.ArrayList<>();
+		String value;
+
+		CapturingPolicy(final String value)
+		{
+			this.value = value;
+			final de.hybris.platform.servicelayer.config.ConfigurationService service = org.mockito.Mockito
+					.mock(de.hybris.platform.servicelayer.config.ConfigurationService.class);
+			final org.apache.commons.configuration2.Configuration configuration = org.mockito.Mockito
+					.mock(org.apache.commons.configuration2.Configuration.class);
+			org.mockito.Mockito.when(service.getConfiguration()).thenReturn(configuration);
+			org.mockito.Mockito.when(configuration.getString(CockpitOriginPolicy.PROPERTY, "")).thenAnswer(i -> this.value);
+			setConfigurationService(service);
+		}
+
+		@Override
+		protected void logConfiguration(final String message)
+		{
+			logged.add(message);
+		}
+	}
+
+	@Test
+	public void anInvalidEntryIsLoggedOncePerDistinctValueAndTheValidOnesStillWork()
+	{
+		final CapturingPolicy policy = new CapturingPolicy("https://backoffice.example.com, backoffice.example.com, ftp://x.example.com");
+		for (int i = 0; i < 3; i++)
+		{
+			assertEquals(CockpitOriginPolicy.Decision.ALLOWED, policy.check("https://backoffice.example.com", null));
+		}
+		assertEquals(policy.logged.toString(), 2, policy.logged.size());
+		assertTrue(policy.logged.get(0).contains("backoffice.example.com"));
+	}
+
+	@Test
+	public void emptyAndInvalidOnlyAllowlistsAreReportedDistinctly()
+	{
+		final CapturingPolicy empty = new CapturingPolicy(" ");
+		empty.check(null, null);
+		assertEquals(1, empty.logged.size());
+		assertTrue(empty.logged.get(0), empty.logged.get(0).contains("is empty"));
+
+		final CapturingPolicy invalid = new CapturingPolicy("backoffice.example.com");
+		assertEquals(CockpitOriginPolicy.Decision.ALLOWLIST_EMPTY, invalid.check(null, null));
+		assertEquals(invalid.logged.toString(), 2, invalid.logged.size());
+		assertTrue(invalid.logged.get(1), invalid.logged.get(1).contains("holds no valid origin"));
+	}
+
+	@Test
+	public void aLaterReEmptyingIsLoggedAgain()
+	{
+		final CapturingPolicy policy = new CapturingPolicy("");
+		policy.check(null, null);
+		policy.check(null, null);
+		assertEquals(1, policy.logged.size());
+		policy.value = "https://backoffice.example.com";
+		assertEquals(CockpitOriginPolicy.Decision.ALLOWED, policy.check(null, null));
+		policy.value = "";
+		policy.check(null, null);
+		assertEquals(2, policy.logged.size());
+	}
+
+	// ---- Cross-site reads
+
+	@Test
+	public void readFromAnotherSiteAnswers403AndNeverRunsTheHandler() throws IOException
+	{
+		signIn(ADMIN);
+		final TestRoute route = readRoute("/known", ADMIN);
+		for (final String site : new String[] { "cross-site", "same-site", "none" })
+		{
+			final MockHttpServletRequest request = get("/known");
+			request.addHeader("Sec-Fetch-Site", site);
+			error(call(servlet(List.of(route)), request), 403, "CROSS_SITE_REQUEST");
+		}
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void readWithSameOriginOrNoFetchSiteIsServed() throws IOException
+	{
+		signIn(ADMIN);
+		final MockHttpServletRequest request = get("/known");
+		request.addHeader("Sec-Fetch-Site", "same-origin");
+		assertEquals(200, call(servlet(List.of(readRoute("/known", ADMIN))), request).getStatus());
+		assertEquals(200, call(servlet(List.of(readRoute("/known", ADMIN))), get("/known")).getStatus());
+	}
+
+	// ---- Hardening
+
+	@Test
+	public void noResponseCarriesACorsHeaderAndEveryOneIsNoStore() throws IOException
+	{
+		signIn(ADMIN);
+		final AdyenCockpitApiServlet servlet = servlet(List.of(readRoute("/known", ADMIN), writeRoute()));
+		final MockHttpServletRequest preflight = new MockHttpServletRequest("OPTIONS", "/adyencockpit/api/known");
+		preflight.setPathInfo("/known");
+		preflight.addHeader("Origin", ServletTestSupport.ALLOWED_ORIGIN);
+		preflight.addHeader("Access-Control-Request-Method", "POST");
+		final MockHttpServletRequest crossSiteRead = get("/known");
+		crossSiteRead.addHeader("Origin", "https://evil.example.org");
+		final MockHttpServletRequest foreignWrite = post("/w", "{}");
+		foreignWrite.addHeader("Origin", "https://evil.example.org");
+		for (final MockHttpServletRequest request : List.of(get("/known"), crossSiteRead, preflight, foreignWrite,
+				post("/w", "{}"), get("/missing")))
+		{
+			final MockHttpServletResponse response = call(servlet, request);
+			assertEquals("no-store", response.getHeader("Cache-Control"));
+			for (final String name : response.getHeaderNames())
+			{
+				assertFalse(name + " must not be set", name.toLowerCase(java.util.Locale.ROOT).startsWith("access-control-"));
+			}
+		}
+	}
+
+	// ---- Live-store rule
+
+	private static final String LIVE_BODY = "{\"confirmation\":{\"reason\":\"rotate\"}}";
+
+	private TestRoute storeRoute(final boolean dangerous)
+	{
+		return new TestRoute(CockpitRoute.Method.POST, "/stores/{store}/act", CockpitPermissions.SETTINGS_CHECKOUT, true,
+				dangerous, r -> CockpitResponse.ok(Map.of("done", true)))
+		{
+			{
+				storeVariable("store");
+			}
+		};
+	}
+
+	private final de.hybris.platform.store.BaseStoreModel testStore = store("test", Boolean.TRUE);
+	private final de.hybris.platform.store.BaseStoreModel liveStore = store("live", Boolean.FALSE);
+	private final de.hybris.platform.store.BaseStoreModel unsetStore = store("unset", null);
+	private final de.hybris.platform.store.BaseStoreModel otherStore = store("other", Boolean.TRUE);
+
+	/** A configurator assigned to the test, live and unset stores, but not to "other". */
+	private de.hybris.platform.core.model.user.UserModel assignedUser()
+	{
+		return ServletTestSupport.userWithStores(testStore, liveStore, unsetStore);
+	}
+
+	private de.hybris.platform.store.services.BaseStoreService stores()
+	{
+		final de.hybris.platform.store.services.BaseStoreService stores = org.mockito.Mockito
+				.mock(de.hybris.platform.store.services.BaseStoreService.class);
+		org.mockito.Mockito.when(stores.getBaseStoreForUid("test")).thenReturn(testStore);
+		org.mockito.Mockito.when(stores.getBaseStoreForUid("live")).thenReturn(liveStore);
+		org.mockito.Mockito.when(stores.getBaseStoreForUid("unset")).thenReturn(unsetStore);
+		org.mockito.Mockito.when(stores.getBaseStoreForUid("other")).thenReturn(otherStore);
+		org.mockito.Mockito.when(stores.getBaseStoreForUid("nowhere")).thenThrow(new IllegalArgumentException("none"));
+		return stores;
+	}
+
+	private static de.hybris.platform.store.BaseStoreModel store(final String uid, final Boolean testMode)
+	{
+		final de.hybris.platform.store.BaseStoreModel store = org.mockito.Mockito
+				.mock(de.hybris.platform.store.BaseStoreModel.class);
+		org.mockito.Mockito.when(store.getUid()).thenReturn(uid);
+		org.mockito.Mockito.when(store.getAdyenTestMode()).thenReturn(testMode);
+		return store;
+	}
+
+	private MockHttpServletResponse storeCall(final TestRoute route, final String store, final String authority)
+			throws IOException
+	{
+		signIn(authority);
+		return call(servlet(new DefaultCockpitRouteRegistry(List.of(route)), ServletTestSupport.policy(
+				ServletTestSupport.ALLOWED_ORIGIN), stores(), assignedUser()), post("/stores/" + store + "/act", LIVE_BODY));
+	}
+
+	@Test
+	public void dangerousRouteOnALiveStoreIsRefusedForAConfigurator() throws IOException
+	{
+		final TestRoute route = storeRoute(true);
+		error(storeCall(route, "live", CockpitPermissions.CONFIG_AUTHORITY), 403, "LIVE_STORE_ADMIN_ONLY");
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void dangerousRouteOnALiveStoreIsServedToCockpitAdminsAndAdmingroup() throws IOException
+	{
+		final TestRoute route = storeRoute(true);
+		assertEquals(200, storeCall(route, "live", CockpitPermissions.ADMIN_AUTHORITY).getStatus());
+		assertEquals(200, storeCall(route, "live", ADMIN).getStatus());
+		assertEquals(2, route.calls.get());
+	}
+
+	@Test
+	public void dangerousRouteOnATestStoreIsServedToAConfigurator() throws IOException
+	{
+		assertEquals(200, storeCall(storeRoute(true), "test", CockpitPermissions.CONFIG_AUTHORITY).getStatus());
+	}
+
+	@Test
+	public void ordinaryRouteOnALiveStoreIsServedToAConfigurator() throws IOException
+	{
+		assertEquals(200, storeCall(storeRoute(false), "live", CockpitPermissions.CONFIG_AUTHORITY).getStatus());
+	}
+
+	@Test
+	public void storeWithoutATestModeFlagCountsAsLive() throws IOException
+	{
+		error(storeCall(storeRoute(true), "unset", CockpitPermissions.CONFIG_AUTHORITY), 403, "LIVE_STORE_ADMIN_ONLY");
+	}
+
+	@Test
+	public void unknownStoreAnswers404BeforeTheConfirmationIsChecked() throws IOException
+	{
+		final TestRoute route = storeRoute(true);
+		signIn(ADMIN);
+		final JsonNode body = error(call(servlet(new DefaultCockpitRouteRegistry(List.of(route)),
+				ServletTestSupport.policy(ServletTestSupport.ALLOWED_ORIGIN), stores(), assignedUser()),
+				post("/stores/nowhere/act", "{}")), 404, "UNKNOWN_STORE");
+		assertEquals("store", body.get("field").asText());
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void liveStoreRuleIsCheckedBeforeTheConfirmation() throws IOException
+	{
+		signIn(CockpitPermissions.CONFIG_AUTHORITY);
+		error(call(servlet(new DefaultCockpitRouteRegistry(List.of(storeRoute(true))),
+				ServletTestSupport.policy(ServletTestSupport.ALLOWED_ORIGIN), stores(), assignedUser()),
+				post("/stores/live/act", "{}")),
+				403, "LIVE_STORE_ADMIN_ONLY");
+	}
+
+	// ---- Store assignment
+
+	@Test
+	public void configuratorOnAnUnassignedStoreAnswers403StoreNotAssignedAndNeverRunsTheHandler() throws IOException
+	{
+		final TestRoute route = storeRoute(false);
+		final JsonNode body = error(storeCall(route, "other", CockpitPermissions.CONFIG_AUTHORITY), 403, "STORE_NOT_ASSIGNED");
+		assertEquals("store", body.get("field").asText());
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void configuratorOnAnAssignedStorePasses() throws IOException
+	{
+		assertEquals(200, storeCall(storeRoute(false), "test", CockpitPermissions.CONFIG_AUTHORITY).getStatus());
+	}
+
+	@Test
+	public void administratorsAreNotLimitedToAssignedStores() throws IOException
+	{
+		assertEquals(200, storeCall(storeRoute(false), "other", CockpitPermissions.ADMIN_AUTHORITY).getStatus());
+		assertEquals(200, storeCall(storeRoute(false), "other", ADMIN).getStatus());
+	}
+
+	@Test
+	public void aLimitedUserIsToldTheSameForAnUnknownAndAnUnassignedStore() throws IOException
+	{
+		signIn(CockpitPermissions.CONFIG_AUTHORITY);
+		final AdyenCockpitApiServlet servlet = servlet(new DefaultCockpitRouteRegistry(List.of(storeRoute(false))),
+				ServletTestSupport.policy(ServletTestSupport.ALLOWED_ORIGIN), stores(), assignedUser());
+		final JsonNode unknown = error(call(servlet, post("/stores/nowhere/act", LIVE_BODY)), 403, "STORE_NOT_ASSIGNED");
+		final JsonNode unassigned = error(call(servlet, post("/stores/other/act", LIVE_BODY)), 403, "STORE_NOT_ASSIGNED");
+		assertEquals(unknown.get("message"), unassigned.get("message"));
+		assertEquals(unknown.get("field"), unassigned.get("field"));
+	}
+
+	@Test
+	public void assignmentIsCheckedBeforeTheLiveRule() throws IOException
+	{
+		signIn(CockpitPermissions.CONFIG_AUTHORITY);
+		final AdyenCockpitApiServlet servlet = servlet(new DefaultCockpitRouteRegistry(List.of(storeRoute(true))),
+				ServletTestSupport.policy(ServletTestSupport.ALLOWED_ORIGIN), stores(), ServletTestSupport.userWithStores());
+		error(call(servlet, post("/stores/live/act", LIVE_BODY)), 403, "STORE_NOT_ASSIGNED");
+	}
+
+	@Test
+	public void permissionIsStillCheckedFirstOnAStoreRoute() throws IOException
+	{
+		error(storeCall(storeRoute(true), "test", CockpitPermissions.VIEWER_AUTHORITY), 403, "PERMISSION_DENIED");
 	}
 
 	@Test(expected = NullPointerException.class)

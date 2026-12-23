@@ -58,6 +58,14 @@ public class SetupRoutesServletTest
 {
 	private static final String ADMIN = "ROLE_ADMINGROUP";
 
+	/** What admingroup holds: every permission of the matrix, sorted. */
+	private static final String ALL_PERMISSIONS = "[\"adyencockpit.audit\",\"adyencockpit.billing\","
+			+ "\"adyencockpit.credentials\",\"adyencockpit.environment\",\"adyencockpit.notifications\","
+			+ "\"adyencockpit.operations\",\"adyencockpit.payments\",\"adyencockpit.read\","
+			+ "\"adyencockpit.settings.checkout\",\"adyencockpit.settings.tokenization\","
+			+ "\"adyencockpit.subscriptions.products\",\"adyencockpit.system\",\"adyencockpit.webhook.test\"]";
+
+	private com.adyen.cockpit.access.CockpitStoreAssignmentService assignments;
 	private CockpitSetupService setup;
 	private BaseStoreService stores;
 	private UserService users;
@@ -68,6 +76,7 @@ public class SetupRoutesServletTest
 	public void setUp()
 	{
 		setup = mock(CockpitSetupService.class);
+		assignments = ServletTestSupport.assignments();
 		stores = mock(BaseStoreService.class);
 		users = mock(UserService.class);
 		store = mock(BaseStoreModel.class);
@@ -78,6 +87,8 @@ public class SetupRoutesServletTest
 		final BootstrapRoute bootstrap = new BootstrapRoute();
 		bootstrap.setUserService(users);
 		bootstrap.setBaseStoreService(stores);
+		bootstrap.setOriginPolicy(ServletTestSupport.policy(ServletTestSupport.ALLOWED_ORIGIN));
+		bootstrap.setAssignmentService(ServletTestSupport.assignments());
 		servlet = ServletTestSupport.servlet(List.of(bootstrap, wire(new SetupStoresRoute()),
 				wire(new SetupMerchantAccountsRoute()), wire(new SetupManagementKeyRoute()),
 				wire(new SetupMerchantAccountRoute()), wire(new SetupProvisionRoute())));
@@ -87,6 +98,8 @@ public class SetupRoutesServletTest
 	{
 		route.setSetupService(setup);
 		route.setBaseStoreService(stores);
+		route.setAssignmentService(assignments);
+		route.setUserService(users);
 		return route;
 	}
 
@@ -130,7 +143,8 @@ public class SetupRoutesServletTest
 		final MockHttpServletResponse response = call(servlet, get("/bootstrap"));
 
 		assertEquals(200, response.getStatus());
-		assertEquals(json("{\"user\":\"admin\",\"admin\":true,\"stores\":[{\"uid\":\"us\",\"configured\":true},"
+		assertEquals(json("{\"user\":\"admin\",\"admin\":true,\"cockpitAdmin\":true,\"permissions\":" + ALL_PERMISSIONS
+				+ ",\"security\":{\"originAllowlistConfigured\":true},\"stores\":[{\"uid\":\"us\",\"configured\":true},"
 				+ "{\"uid\":\"eu\",\"configured\":false}]}"), json(response));
 	}
 
@@ -146,14 +160,84 @@ public class SetupRoutesServletTest
 		final MockHttpServletResponse response = call(servlet, get("/bootstrap"));
 
 		assertEquals(200, response.getStatus());
-		assertEquals(json("{\"user\":\"support\",\"admin\":false,\"stores\":[]}"), json(response));
+		assertEquals(json("{\"user\":\"support\",\"admin\":false,\"cockpitAdmin\":false,\"permissions\":[],"
+				+ "\"security\":{\"originAllowlistConfigured\":true},\"stores\":[]}"), json(response));
+	}
+
+	@Test
+	public void bootstrapListsThePermissionsOfAViewerAndFlagsAnEmptyAllowlist() throws IOException
+	{
+		signIn("ROLE_ADYENCOCKPITVIEWERGROUP");
+		final UserModel user = mock(UserModel.class);
+		when(user.getUid()).thenReturn("viewer");
+		when(users.getCurrentUser()).thenReturn(user);
+		when(stores.getAllBaseStores()).thenReturn(List.of());
+		final BootstrapRoute bootstrap = new BootstrapRoute();
+		bootstrap.setUserService(users);
+		bootstrap.setBaseStoreService(stores);
+		bootstrap.setOriginPolicy(ServletTestSupport.policy(" "));
+		bootstrap.setAssignmentService(ServletTestSupport.assignments());
+
+		final MockHttpServletResponse response = call(ServletTestSupport.servlet(List.of(bootstrap)), get("/bootstrap"));
+
+		assertEquals(json("{\"user\":\"viewer\",\"admin\":false,\"cockpitAdmin\":false,"
+				+ "\"permissions\":[\"adyencockpit.audit\",\"adyencockpit.read\"],"
+				+ "\"security\":{\"originAllowlistConfigured\":false},\"stores\":[]}"), json(response));
+	}
+
+	@Test
+	public void bootstrapListsOnlyTheAssignedStoresForAConfigurator() throws IOException
+	{
+		signIn(com.adyen.cockpit.api.CockpitPermissions.CONFIG_AUTHORITY);
+		final BaseStoreModel mine = mock(BaseStoreModel.class);
+		when(mine.getUid()).thenReturn("us");
+		when(mine.getAdyenManagementApiKey()).thenReturn("key");
+		final BaseStoreModel other = mock(BaseStoreModel.class);
+		when(other.getUid()).thenReturn("eu");
+		final UserModel user = ServletTestSupport.userWithStores(mine);
+		when(user.getUid()).thenReturn("configurator");
+		when(users.getCurrentUser()).thenReturn(user);
+		when(stores.getAllBaseStores()).thenReturn(List.of(mine, other));
+		final BootstrapRoute bootstrap = new BootstrapRoute();
+		bootstrap.setUserService(users);
+		bootstrap.setBaseStoreService(stores);
+		bootstrap.setOriginPolicy(ServletTestSupport.policy(ServletTestSupport.ALLOWED_ORIGIN));
+		final com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService assignments = new com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService();
+		assignments.setUserService(users);
+		when(users.getAllUserGroupsForUser(user)).thenReturn(java.util.Set.of());
+		bootstrap.setAssignmentService(assignments);
+
+		final MockHttpServletResponse response = call(ServletTestSupport.servlet(List.of(bootstrap)), get("/bootstrap"));
+
+		assertEquals(json("[{\"uid\":\"us\",\"configured\":true}]"), json(response).get("stores"));
+	}
+
+	@Test
+	public void bootstrapListsNoStoreForAConfiguratorWithoutAssignment() throws IOException
+	{
+		signIn(com.adyen.cockpit.api.CockpitPermissions.CONFIG_AUTHORITY);
+		final BaseStoreModel other = mock(BaseStoreModel.class);
+		when(other.getUid()).thenReturn("eu");
+		final UserModel user = ServletTestSupport.userWithStores();
+		when(users.getCurrentUser()).thenReturn(user);
+		when(stores.getAllBaseStores()).thenReturn(List.of(other));
+		final BootstrapRoute bootstrap = new BootstrapRoute();
+		bootstrap.setUserService(users);
+		bootstrap.setBaseStoreService(stores);
+		bootstrap.setOriginPolicy(ServletTestSupport.policy(ServletTestSupport.ALLOWED_ORIGIN));
+		final com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService assignments = new com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService();
+		assignments.setUserService(users);
+		when(users.getAllUserGroupsForUser(user)).thenReturn(java.util.Set.of());
+		bootstrap.setAssignmentService(assignments);
+
+		assertEquals(json("[]"), json(call(ServletTestSupport.servlet(List.of(bootstrap)), get("/bootstrap"))).get("stores"));
 	}
 
 	@Test
 	public void bootstrapRefusesAnonymous() throws IOException
 	{
-		assertRefusal(call(servlet, get("/bootstrap")), 403, "PERMISSION_DENIED",
-				"You do not have permission to do this.");
+		assertRefusal(call(servlet, get("/bootstrap")), 401, "UNAUTHENTICATED",
+				"Your Backoffice session has ended. Sign in again.");
 	}
 
 	// ---- GET /setup/stores
@@ -179,8 +263,61 @@ public class SetupRoutesServletTest
 	{
 		signIn("ROLE_CUSTOMERMANAGERGROUP");
 		assertRefusal(call(servlet, get("/setup/stores")), 403, "PERMISSION_DENIED",
-				"Connecting a store to Adyen requires a Backoffice administrator.");
+				"You do not have permission to do this.");
 		verify(setup, never()).stores();
+	}
+
+	// ---- Store assignment on the setup reads
+
+	/** A configurator assigned to "us" only, with a store "eu" that exists but is not assigned. */
+	private void signInAsConfiguratorOfUs()
+	{
+		signIn(com.adyen.cockpit.api.CockpitPermissions.CONFIG_AUTHORITY);
+		final UserModel user = ServletTestSupport.userWithStores(store);
+		when(users.getCurrentUser()).thenReturn(user);
+		when(users.getAllUserGroupsForUser(user)).thenReturn(java.util.Set.of());
+		final BaseStoreModel eu = mock(BaseStoreModel.class);
+		when(eu.getUid()).thenReturn("eu");
+		when(stores.getBaseStoreForUid("eu")).thenReturn(eu);
+		final com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService real = new com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService();
+		real.setUserService(users);
+		assignments = real;
+		servlet = ServletTestSupport.servlet(List.of(wire(new SetupStoresRoute()), wire(new SetupMerchantAccountsRoute())));
+	}
+
+	@Test
+	public void merchantAccountsRefusesAnUnassignedStoreWithoutCallingAdyen() throws IOException
+	{
+		signInAsConfiguratorOfUs();
+		for (final String uid : new String[] { "eu", "nowhere" })
+		{
+			final MockHttpServletResponse response = call(servlet, new MockHttpServletRequestHolder("/setup/merchant-accounts", uid).request);
+			assertEquals(uid, 403, response.getStatus());
+			assertEquals(uid, "STORE_NOT_ASSIGNED", json(response).get("code").asText());
+		}
+		verify(setup, never()).merchantAccounts(any());
+	}
+
+	@Test
+	public void merchantAccountsServesAnAssignedStoreToAConfigurator() throws IOException
+	{
+		signInAsConfiguratorOfUs();
+		when(setup.merchantAccounts(store)).thenReturn(new MerchantAccounts(List.of(), null));
+		assertEquals(200, call(servlet, new MockHttpServletRequestHolder("/setup/merchant-accounts", "us").request).getStatus());
+	}
+
+	@Test
+	public void setupStoresListsOnlyTheAssignedStoresForAConfiguratorAndAllForAnAdministrator() throws IOException
+	{
+		final StoreSetupView us = view();
+		final StoreSetupView eu = new StoreSetupView("eu", "EU store", true, null, false, false, false, false, false, List.of());
+		when(setup.stores()).thenReturn(List.of(us, eu));
+		signInAsConfiguratorOfUs();
+		final List<String> listed = new java.util.ArrayList<>();
+		json(call(servlet, get("/setup/stores"))).get("stores").forEach(n -> listed.add(n.get("uid").asText()));
+		assertEquals(List.of("us"), listed);
+		signIn(ADMIN);
+		assertEquals(2, json(call(servlet, get("/setup/stores"))).get("stores").size());
 	}
 
 	// ---- GET /setup/merchant-accounts
@@ -221,7 +358,7 @@ public class SetupRoutesServletTest
 	{
 		signIn("ROLE_OTHER");
 		assertRefusal(call(servlet, new MockHttpServletRequestHolder("/setup/merchant-accounts", "us").request), 403,
-				"PERMISSION_DENIED", "Connecting a store to Adyen requires a Backoffice administrator.");
+				"PERMISSION_DENIED", "You do not have permission to do this.");
 	}
 
 	// ---- POST /setup/management-key
@@ -274,7 +411,7 @@ public class SetupRoutesServletTest
 	{
 		signIn("ROLE_OTHER");
 		assertRefusal(call(servlet, post("/setup/management-key", "{\"store\":\"us\",\"apiKey\":\"k\"}")), 403,
-				"PERMISSION_DENIED", "Connecting a store to Adyen requires a Backoffice administrator.");
+				"PERMISSION_DENIED", "Changing a store's Adyen connection requires an Adyen Cockpit administrator.");
 		verify(setup, never()).saveManagementKey(any(), anyString());
 	}
 
@@ -326,7 +463,7 @@ public class SetupRoutesServletTest
 	{
 		signIn("ROLE_OTHER");
 		assertRefusal(call(servlet, post("/setup/merchant-account", "{\"store\":\"us\",\"merchantAccount\":\"A\"}")), 403,
-				"PERMISSION_DENIED", "Connecting a store to Adyen requires a Backoffice administrator.");
+				"PERMISSION_DENIED", "Changing a store's Adyen connection requires an Adyen Cockpit administrator.");
 		verify(setup, never()).saveMerchantAccount(any(), anyString());
 	}
 
@@ -431,7 +568,7 @@ public class SetupRoutesServletTest
 	{
 		signIn("ROLE_OTHER");
 		assertRefusal(call(servlet, post("/setup/provision", PROVISION_BODY)), 403, "PERMISSION_DENIED",
-				"Connecting a store to Adyen requires a Backoffice administrator.");
+				"Changing a store's Adyen connection requires an Adyen Cockpit administrator.");
 		verify(setup, never()).provision(any(), any());
 	}
 

@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 
 import { ApiError } from './api-error';
-import { GENERIC_ERROR_MESSAGE, SESSION_ENDED_CODE, SESSION_ENDED_MESSAGE, isConcurrentModification, isSessionEnded, toApiError } from './api-error-handling';
+import { ACCESS_ERROR_MESSAGES, GENERIC_ERROR_MESSAGE, SESSION_ENDED_CODE, SESSION_ENDED_MESSAGE, isConcurrentModification, isSessionEnded, toApiError } from './api-error-handling';
 
 describe('toApiError', () => {
   it('returns the envelope of a failed response', () => {
@@ -79,5 +79,35 @@ describe('ended Backoffice session', () => {
   it('keeps the error envelope when the server sent one with the 401', () => {
     const envelope: ApiError = { code: 'FORBIDDEN', message: 'No.', correlationId: 'x' };
     expect(toApiError(new HttpErrorResponse({ status: 401, error: envelope })).code).toBe('FORBIDDEN');
+  });
+});
+
+describe('access error codes', () => {
+  const codes: [string, number][] = [
+    ['PERMISSION_DENIED', 403],
+    ['CROSS_SITE_REQUEST', 403],
+    ['ORIGIN_NOT_ALLOWED', 403],
+    ['STORE_NOT_ASSIGNED', 403],
+    ['ORIGIN_ALLOWLIST_EMPTY', 403],
+    ['LIVE_STORE_ADMIN_ONLY', 403],
+    ['UNAUTHENTICATED', 401],
+    ['UNKNOWN_STORE', 404],
+  ];
+
+  it.each(codes)('shows the cockpit text for %s and keeps the code and reference', (code, status) => {
+    const error = new HttpErrorResponse({
+      status,
+      error: { code, message: 'server text', correlationId: 'c-9' },
+    });
+    const result = toApiError(error);
+    expect(result.code).toBe(code);
+    expect(result.correlationId).toBe('c-9');
+    expect(result.message).toBe(ACCESS_ERROR_MESSAGES[code]);
+    expect(result.message).not.toBe('server text');
+  });
+
+  it('leaves other codes with the server text', () => {
+    const error = new HttpErrorResponse({ status: 400, error: { code: 'INVALID_REQUEST', message: 'Bad value.', correlationId: '' } });
+    expect(toApiError(error).message).toBe('Bad value.');
   });
 });

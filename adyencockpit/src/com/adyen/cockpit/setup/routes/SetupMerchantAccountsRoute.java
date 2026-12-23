@@ -18,7 +18,9 @@ public class SetupMerchantAccountsRoute extends AbstractSetupRoute
 	@Override
 	public CockpitResponse handle(final CockpitRequest request)
 	{
+		// Store from the query, outside the servlet's assignment check; see store(String). Checked before any call out.
 		final BaseStoreModel store = store(request.param("store"));
+		requireAssigned(store);
 		if (store == null)
 		{
 			throw new CockpitApiException(ErrorCode.UNKNOWN_STORE, "Unknown base store.", "store", null);

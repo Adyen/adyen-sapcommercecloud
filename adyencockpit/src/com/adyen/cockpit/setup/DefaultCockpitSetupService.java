@@ -1,5 +1,6 @@
 package com.adyen.cockpit.setup;
 
+import com.adyen.cockpit.access.CockpitStoreMode;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -113,7 +114,7 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 		return new StoreSetupView(
 				store.getUid(),
 				StringUtils.defaultIfBlank(store.getName(), store.getUid()),
-				!Boolean.FALSE.equals(store.getAdyenTestMode()),
+				CockpitStoreMode.isTest(store),
 				store.getAdyenMerchantAccount(),
 				StringUtils.isNotBlank(store.getAdyenManagementApiKey()),
 				StringUtils.isNotBlank(store.getAdyenAPIKey()),

@@ -1,0 +1,19 @@
+# The four permission groups of the Adyen Cockpit, created as Backoffice roles. A BackofficeRole is a UserGroup,
+# so membership still gives the Spring authority ROLE_<UID IN UPPER CASE> that the cockpit's permission matrix
+# maps to permissions. The role is also what Backoffice reads the "authorities" of to decide which perspectives a
+# user sees: the perspective widget lists the four authorities below in its access attribute.
+# No role is a member of another and no existing group is added to them: administrators assign members by hand.
+# A user who belongs to more than one Backoffice role picks the active one in Backoffice.
+# backOfficeLoginDisabled=false lets a member sign in to Backoffice (the default is true). No display names are
+# written, so a name an administrator sets is not overwritten on the next system update; authorities are
+# merged for the same reason (mode = merge adds a value only when it is missing, so a system update does not
+# duplicate them).
+INSERT_UPDATE BackofficeRole; UID[unique = true]        ; backOfficeLoginDisabled; authorities[mode = merge]
+                            ; adyencockpitviewergroup   ; false                  ; adyencockpitviewer
+                            ; adyencockpitoperatorgroup ; false                  ; adyencockpitoperator
+                            ; adyencockpitconfiggroup   ; false                  ; adyencockpitconfigurator
+                            ; adyencockpitadmingroup    ; false                  ; adyencockpitadmin
+
+# Backoffice administrators keep the perspective: the role they work in lists every cockpit authority.
+INSERT_UPDATE BackofficeRole; UID[unique = true]          ; authorities[mode = merge]
+                            ; backofficeadministratorrole ; adyencockpitviewer,adyencockpitoperator,adyencockpitconfigurator,adyencockpitadmin

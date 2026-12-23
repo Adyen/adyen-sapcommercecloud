@@ -27,6 +27,17 @@
         <url-pattern>/adyencockpit/api/*</url-pattern>
     </servlet-mapping>
 
+    <!-- Turns the login redirect of Backoffice's security chain into a 401 with the JSON envelope for the API
+         path. It has to be mapped BEFORE springSecurityFilterChain: filters run in mapping order. -->
+    <filter>
+        <filter-name>AdyenCockpitApiSessionFilter</filter-name>
+        <filter-class>com.adyen.cockpit.servlet.AdyenCockpitApiSessionFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>AdyenCockpitApiSessionFilter</filter-name>
+        <url-pattern>/adyencockpit/api/*</url-pattern>
+    </filter-mapping>
+
     <!-- What makes the cockpit share the Backoffice login: everything under these paths passes
          through Backoffice's own security chain, so there is no second session and no second
          login form. The SPA files are served by the container's default servlet from

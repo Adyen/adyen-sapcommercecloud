@@ -11,7 +11,7 @@ import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * The rules every route must meet (ADR 0002). The registry applies them at registration and the
+ * The rules every route of the cockpit API must meet. The registry applies them at registration and the
  * architecture test applies them to the routes of the Spring configuration, so one definition serves both.
  */
 public class CockpitRouteRules
@@ -54,6 +54,11 @@ public class CockpitRouteRules
 			if (route.dangerous() && !route.write())
 			{
 				own.add(describe(route) + " is dangerous but not a write route");
+			}
+			// The live-store rule needs the store: without it the servlet cannot tell a live store from a test one.
+			if (route.dangerous() && StringUtils.isBlank(route.storeVariable()))
+			{
+				own.add(describe(route) + " is dangerous but declares no store variable");
 			}
 			if (!own.isEmpty())
 			{

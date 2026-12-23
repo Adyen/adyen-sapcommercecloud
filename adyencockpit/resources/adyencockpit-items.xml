@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <items xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="items.xsd">
 
+    <relations>
+        <!-- Which base stores a principal (a user or a user group) may work on in the cockpit. It limits a
+             configurator only; every other cockpit role ignores it. A user's stores are those of the user
+             plus those of every group the user belongs to, nested groups included. A new table only: a system
+             update creates it. -->
+        <relation code="AdyenCockpitStoreAssignment" autocreate="true" generate="true" localized="false">
+            <deployment table="adyencockpitstoreassign" typecode="22954"/>
+            <sourceElement qualifier="adyenCockpitStores" type="BaseStore" cardinality="many" collectiontype="set"
+                           ordered="false">
+                <description>Base stores this user or group may configure in the Adyen Cockpit</description>
+                <modifiers read="true" write="true" search="true" optional="true"/>
+            </sourceElement>
+            <targetElement qualifier="adyenCockpitPrincipals" type="Principal" cardinality="many" collectiontype="set"
+                           ordered="false">
+                <description>Users and groups that may configure this base store in the Adyen Cockpit</description>
+                <modifiers read="true" write="true" search="true" optional="true"/>
+            </targetElement>
+        </relation>
+    </relations>
+
     <itemtypes>
         <!-- One row per held operation lock. The unique index on lockKey is what makes acquisition
              race-safe: of several concurrent inserts for the same key, the database lets exactly one

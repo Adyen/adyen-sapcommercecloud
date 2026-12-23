@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ACCESS_ERROR_MESSAGES } from './api-error-handling';
 import { describeFailure } from './setup-api.service';
 
 describe('describeFailure', () => {
@@ -12,6 +13,11 @@ describe('describeFailure', () => {
 
   it('prefers the message the server sent', () => {
     expect(describeFailure(new HttpErrorResponse({ status: 401, error: { message: 'Key rejected' } }))).toBe('Key rejected');
+  });
+
+  it('uses the cockpit text for an access refusal, not the server wording', () => {
+    const err = new HttpErrorResponse({ status: 403, error: { code: 'ORIGIN_ALLOWLIST_EMPTY', message: 'server text' } });
+    expect(describeFailure(err)).toBe(ACCESS_ERROR_MESSAGES['ORIGIN_ALLOWLIST_EMPTY']);
   });
 
   it('keeps the messages for an unreachable server, another status and a non-HTTP error', () => {

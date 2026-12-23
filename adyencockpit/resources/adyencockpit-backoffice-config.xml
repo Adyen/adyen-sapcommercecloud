@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<config xmlns="http://www.hybris.com/cockpit/config">
+
+	<!-- Where an administrator assigns the stores a cockpit configurator may work on. The tab is added to the
+	     editor area of users and groups (from the principal side) and of base stores (from the store side); both
+	     edit the same relation. The tabs are shown to administrators only, as the other Adyen tabs are; that only
+	     hides them: CockpitStoreAssignmentValidateInterceptor is what refuses a change by anyone else.
+	     principal matches the user uid or the active Backoffice role, never plain group membership, so the cockpit
+	     administrator role is listed next to the Backoffice administrator role. The standard tabs of the type stay,
+	     as in the other Adyen Backoffice configurations. -->
+	<context merge-by="principal" type="UserGroup" component="editor-area"
+			 principal="admin,backofficeadministratorrole,adyencockpitadmingroup">
+		<editorArea:editorArea xmlns:editorArea="http://www.hybris.com/cockpitng/component/editorArea">
+			<editorArea:tab name="adyencockpit.tab.access">
+				<editorArea:section name="adyencockpit.section.stores">
+					<editorArea:attribute qualifier="adyenCockpitStores"/>
+				</editorArea:section>
+			</editorArea:tab>
+		</editorArea:editorArea>
+	</context>
+
+	<context merge-by="principal" type="Employee" component="editor-area"
+			 principal="admin,backofficeadministratorrole,adyencockpitadmingroup">
+		<editorArea:editorArea xmlns:editorArea="http://www.hybris.com/cockpitng/component/editorArea">
+			<editorArea:tab name="adyencockpit.tab.access">
+				<editorArea:section name="adyencockpit.section.stores">
+					<editorArea:attribute qualifier="adyenCockpitStores"/>
+				</editorArea:section>
+			</editorArea:tab>
+		</editorArea:editorArea>
+	</context>
+
+	<context merge-by="principal" type="BaseStore" component="editor-area"
+			 principal="admin,backofficeadministratorrole,adyencockpitadmingroup">
+		<editorArea:editorArea xmlns:editorArea="http://www.hybris.com/cockpitng/component/editorArea">
+			<editorArea:tab name="adyencockpit.tab.access">
+				<editorArea:section name="adyencockpit.section.principals">
+					<editorArea:attribute qualifier="adyenCockpitPrincipals"/>
+				</editorArea:section>
+			</editorArea:tab>
+		</editorArea:editorArea>
+	</context>
+
+</config>

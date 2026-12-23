@@ -1,5 +1,6 @@
 package com.adyen.cockpit.setup;
 
+import com.adyen.cockpit.access.CockpitStoreMode;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.net.http.HttpClient;
@@ -108,10 +109,13 @@ public class ManagementApiClient implements DisposableBean
 			return endpoint;
 		}
 
-		/** A store in test mode talks to test and a live store to live; a store with no mode is treated as test. */
+		/**
+		 * A store in test mode talks to test and a live store to live. A store with no mode is live, as in
+		 * adyenv6core, which sends its payments to live (see {@link CockpitStoreMode}).
+		 */
 		public static Environment of(final BaseStoreModel store)
 		{
-			return Boolean.FALSE.equals(store.getAdyenTestMode()) ? LIVE : TEST;
+			return CockpitStoreMode.isTest(store) ? TEST : LIVE;
 		}
 	}
 

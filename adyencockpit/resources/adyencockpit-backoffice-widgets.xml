@@ -3,12 +3,18 @@
          xsi:noNamespaceSchemaLocation="http://www.hybris.com/schema/cockpitng/widgets.xsd">
 
     <!-- One entry in the perspective slot is all a cockpit is. The widget itself only carries the
-         frame; everything the merchant sees is the SPA served from the web fragment. -->
+         frame; everything the merchant sees is the SPA served from the web fragment.
+         access lists Backoffice role authorities, not group uids: Backoffice shows the widget when the authorities of
+         the user's active BackofficeRole contain one of them. The roles are created by
+         resources/impex/essentialdata-adyencockpit-groups.impex, which also adds the four authorities to
+         backofficeadministratorrole. Changing this needs a Backoffice configuration reset to take effect on an
+         existing system. -->
     <widget-extension widgetId="backofficeMainSlot">
         <widget id="adyencockpit-perspective"
                 widgetDefinitionId="com.adyen.cockpit.widgets.adyencockpit"
                 slotId="perspectives"
                 template="false"
+                access="adyencockpitviewer,adyencockpitoperator,adyencockpitconfigurator,adyencockpitadmin"
                 title="adyencockpit.name"/>
     </widget-extension>
 
