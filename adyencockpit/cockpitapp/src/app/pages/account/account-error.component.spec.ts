@@ -21,7 +21,7 @@ describe('AccountError', () => {
   }
 
   it('offers no retry for an error a repeat cannot change', async () => {
-    for (const code of ['REQUEST_REJECTED', 'UNKNOWN_STORE', 'INVALID_REQUEST', 'SESSION_ENDED']) {
+    for (const code of ['REQUEST_REJECTED', 'UNKNOWN_STORE', 'INVALID_REQUEST', 'PERMISSION_DENIED', 'SESSION_ENDED']) {
       expect((await render(code)).querySelector('button'), code).toBeNull();
     }
     expect((await render('PROVIDER_TIMEOUT')).querySelector('button')?.textContent?.trim()).toBe('Try again');

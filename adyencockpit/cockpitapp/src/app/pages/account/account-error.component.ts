@@ -9,7 +9,7 @@ import { SESSION_ENDED_CODE } from '../../core/api-error-handling';
 import { CockpitApiService } from '../../core/cockpit-api.service';
 
 /** Asking again gives the same answer. */
-const NOT_RETRYABLE = ['REQUEST_REJECTED', 'UNKNOWN_STORE', 'INVALID_REQUEST', SESSION_ENDED_CODE];
+const NOT_RETRYABLE = ['REQUEST_REJECTED', 'UNKNOWN_STORE', 'INVALID_REQUEST', 'PERMISSION_DENIED', SESSION_ENDED_CODE];
 
 @Component({
   selector: 'adyen-account-error',

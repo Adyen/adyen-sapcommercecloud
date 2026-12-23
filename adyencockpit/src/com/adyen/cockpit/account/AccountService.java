@@ -21,7 +21,7 @@ public interface AccountService
 	/** A search stops after this many merchants and is marked truncated. */
 	int MAX_MERCHANTS_SCANNED = 1000;
 
-	/** A search stops after this time and is marked truncated. */
+	/** No further page is requested after this time, and the result is marked truncated. */
 	long SCAN_BUDGET_MS = 25_000;
 
 	/** One page of Adyen's listing; with a query or statuses the whole set is read, filtered and paged here. */

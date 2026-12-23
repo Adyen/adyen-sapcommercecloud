@@ -265,6 +265,15 @@ public class AccountRoutesServletTest
 	}
 
 	@Test
+	public void thePaymentMethodSettingsAnswerAPageAndTheTypesWithErrors() throws IOException
+	{
+		final JsonNode body = json(request("/account/merchants/StubMerchantA/payment-method-settings?store=us"));
+
+		assertEquals(3, body.get("page").get("items").size());
+		assertTrue(body.get("typesWithErrors").isArray());
+	}
+
+	@Test
 	public void theMerchantDetailsAnswerMerchantAndHints() throws IOException
 	{
 		final JsonNode body = json(request("/account/merchants/StubMerchantA?store=us"));

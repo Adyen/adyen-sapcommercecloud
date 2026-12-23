@@ -57,6 +57,8 @@ interface SettingRow {
     @if (loaded().error; as error) {
       @if (!inputError('storeId') && !inputError('businessLineId')) {
         <adyen-account-error [error]="error" (retry)="reload()" />
+      } @else {
+        <p role="alert">{{ error.message }} Correct the filter to see the list.</p>
       }
     } @else if (loaded().data === null) {
       <b-skeleton variant="text" [lines]="6" label="Loading the payment method settings" />

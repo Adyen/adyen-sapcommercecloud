@@ -117,6 +117,7 @@ describe('PaymentMethodSettingsPage', () => {
       expect(errors.map((e) => e.textContent?.trim())).toEqual([`The ${field} is not valid.`]);
       expect(errors[0].closest('b-input-field')?.querySelector('label')?.textContent).toContain(label);
       expect(opened.root.querySelector('adyen-account-error')).toBeNull();
+      expect(opened.root.querySelector('[role="alert"]')?.textContent).toContain(`The ${field} is not valid.`);
       expect(opened.root.querySelector('b-skeleton')).toBeNull();
 
       backend.failure = null;

@@ -340,6 +340,50 @@ public class DefaultAccountServiceTest
 	}
 
 	@Test
+	public void anAdyenServerErrorOnALaterPageKeepsTheMatchesFoundSoFar()
+	{
+		for (final int status : new int[] { 500, 503 })
+		{
+			serve(call -> "2".equals(call.query("pageNumber"))
+					? FakeManagementApiClient.refused(Failure.REJECTED, status, ErrorCode.PROVIDER_REJECTED)
+					: FakeManagementApiClient.listing(call, merchants(250)));
+			client.setMaxAttempts(1);
+
+			final MerchantPage result = service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of());
+
+			assertEquals(MerchantPage.TIME, result.truncatedReason());
+			assertEquals(Long.valueOf(100), result.page().totalItems());
+		}
+	}
+
+	@Test
+	public void aRejectedRequestOnALaterPageIsAnError()
+	{
+		serve(call -> "2".equals(call.query("pageNumber"))
+				? FakeManagementApiClient.refused(Failure.REJECTED, 400, ErrorCode.PROVIDER_REJECTED)
+				: FakeManagementApiClient.listing(call, merchants(250)));
+
+		assertEquals(ErrorCode.PROVIDER_REJECTED,
+				refusal(() -> service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of())).code());
+	}
+
+	@Test
+	public void aPageBeyondATruncatedResultIsItsLastPage()
+	{
+		serve(call -> "2".equals(call.query("pageNumber"))
+				? FakeManagementApiClient.refused(Failure.REJECTED, 429, ErrorCode.PROVIDER_RATE_LIMITED)
+				: FakeManagementApiClient.listing(call, merchants(250)));
+		client.setMaxAttempts(1);
+
+		final Page<Merchant> page = service
+				.merchants(store("us", "k", Boolean.TRUE), new PageRequest(8, 30, null), "stub", List.of()).page();
+
+		assertEquals(4, page.pageNumber());
+		assertEquals(10, page.items().size());
+		assertNull(page.next());
+	}
+
+	@Test
 	public void aTemporaryFailureOnTheFirstPageIsAnError()
 	{
 		serve(call -> FakeManagementApiClient.refused(Failure.UNREACHABLE, 0, ErrorCode.PROVIDER_TIMEOUT));
@@ -357,7 +401,7 @@ public class DefaultAccountServiceTest
 		{
 			if ("2".equals(call.query("pageNumber")))
 			{
-				return FakeManagementApiClient.refused(Failure.REJECTED, 500, ErrorCode.PROVIDER_UNREACHABLE);
+				return FakeManagementApiClient.refused(Failure.REJECTED, 500, ErrorCode.PROVIDER_REJECTED);
 			}
 			now.addAndGet(AccountService.SCAN_BUDGET_MS - 1_000);
 			return FakeManagementApiClient.listing(call, merchants(250));
@@ -375,7 +419,7 @@ public class DefaultAccountServiceTest
 	@Test
 	public void aCallWithItsOwnDeadlineStartsNoRetryPastItAndNeverGetsMoreThanTheClientAllows()
 	{
-		serve(call -> FakeManagementApiClient.refused(Failure.REJECTED, 500, ErrorCode.PROVIDER_UNREACHABLE));
+		serve(call -> FakeManagementApiClient.refused(Failure.REJECTED, 500, ErrorCode.PROVIDER_REJECTED));
 		final AtomicLong now = new AtomicLong();
 		client.setClock(now::get);
 		client.setSleeper(millis -> now.addAndGet(millis));

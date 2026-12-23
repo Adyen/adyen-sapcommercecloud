@@ -79,7 +79,7 @@ public class DefaultAccountService implements AccountService
 			}
 			catch (final CockpitApiException e)
 			{
-				if (number == 1 || !TEMPORARY_FAILURES.contains(e.code()))
+				if (number == 1 || !temporary(e))
 				{
 					throw e;
 				}
@@ -111,11 +111,21 @@ public class DefaultAccountService implements AccountService
 				break;
 			}
 		}
-		final int from = (int) Math.min((long) (page.pageNumber() - 1) * page.pageSize(), matches.size());
+		// A truncated scan may find less than the previous one, so the page asked for may no longer exist.
+		final int lastPage = Math.max(1, (matches.size() + page.pageSize() - 1) / page.pageSize());
+		final int pageNumber = truncatedReason == null ? page.pageNumber() : Math.min(page.pageNumber(), lastPage);
+		final int from = (int) Math.min((long) (pageNumber - 1) * page.pageSize(), matches.size());
 		final int to = Math.min(from + page.pageSize(), matches.size());
-		final String next = to < matches.size() ? String.valueOf(page.pageNumber() + 1) : null;
-		return new MerchantPage(new Page<>(matches.subList(from, to), page.pageNumber(), page.pageSize(),
+		final String next = to < matches.size() ? String.valueOf(pageNumber + 1) : null;
+		return new MerchantPage(new Page<>(matches.subList(from, to), pageNumber, page.pageSize(),
 				Long.valueOf(matches.size()), next), truncatedReason != null, truncatedReason, MAX_MERCHANTS_SCANNED);
+	}
+
+	/** Adyen's 5xx carries the same code as a refused request, so the status decides. */
+	protected boolean temporary(final CockpitApiException e)
+	{
+		return TEMPORARY_FAILURES.contains(e.code())
+				|| e.details() != null && e.details().get("status") instanceof Integer status && status >= 500;
 	}
 
 	protected boolean matches(final Merchant merchant, final String text, final List<String> statuses)
