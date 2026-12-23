@@ -6,14 +6,9 @@ import { ApiError } from '../../../core/api-error';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
-/**
- * A stand-in for the account routes of the cockpit servlet. It answers like the backend: paging by
- * `pageNumber`/`pageSize`, a merchant search over the whole set, the store and business line filters, and the
- * error envelope. Everything it was asked is kept in `requests`.
- */
+/** Stands in for the account routes: paging, search, filters and errors like the backend. */
 export class AccountBackend {
   readonly requests: HttpRequest<unknown>[] = [];
-  /** 45 merchants: three pages of 20. */
   merchants: Merchant[] = Array.from({ length: 45 }, (_, i) => ({
     id: `StubMerchant${pad(i + 1)}`,
     name: `Stub merchant ${i + 1}`,
@@ -22,7 +17,6 @@ export class AccountBackend {
     primarySettlementCurrency: 'EUR',
     shopWebAddress: `https://shop${i + 1}.stub.example`,
   }));
-  /** 25 Adyen stores: three pages of 10. */
   adyenStores: AdyenStore[] = Array.from({ length: 25 }, (_, i) => ({
     id: `ST00${pad(i + 1)}`,
     reference: `StubStore${pad(i + 1)}`,
@@ -36,21 +30,22 @@ export class AccountBackend {
     setting('PM02', 'ideal', true, true, 'valid', ['EUR'], ['NL'], ['ST0001'], 'BL01'),
     setting('PM03', 'paypal', false, true, 'pending', ['EUR', 'GBP'], ['NL', 'GB'], ['ST0003'], 'BL02'),
   ];
+  admin = false;
+  baseStores = [{ uid: 'us', configured: true }, { uid: 'bare', configured: false }];
+  typesWithErrors: string[] = [];
   hints: MerchantHint[] = [];
   detailsStatus = 'active';
   detailsDataCenters: DataCenter[] | undefined = [{ name: 'default', livePrefix: 'stub1a2b3c4d5e-StubCompany' }];
-  /** Answered for every payment method setting details request when set. */
   settingDetails: PaymentMethodSetting | null = null;
-  /** The merchant details answer leaves these fields out, as the backend leaves out a field Adyen did not send. */
   omitFromDetails: (keyof Merchant)[] = [];
   truncated: { reason?: TruncatedReason; scanLimit: number } | null = null;
-  /** While set, every answer waits for it to emit: a test can look at the page while it loads. */
+  /** While set, every answer waits for it to emit. */
   gate: Subject<void> | null = null;
-  failure: { status: number; body: unknown; correlationId?: string } | null = null;
+  failure: { status: number; body: unknown; correlationId?: string; path?: RegExp } | null = null;
 
   readonly interceptor: HttpInterceptorFn = (request) => {
     this.requests.push(request);
-    if (this.failure) {
+    if (this.failure && (this.failure.path?.test(request.url) ?? true)) {
       const { status, body, correlationId } = this.failure;
       return throwError(
         () =>
@@ -65,7 +60,6 @@ export class AccountBackend {
     return this.gate ? this.gate.pipe(take(1), switchMap(() => answer)) : answer;
   };
 
-  /** The requests for one path, in order. */
   to(pathPattern: RegExp): HttpRequest<unknown>[] {
     return this.requests.filter((r) => pathPattern.test(r.url));
   }
@@ -88,7 +82,7 @@ export class AccountBackend {
     };
     let match: RegExpExecArray | null;
     if (url === 'api/bootstrap') {
-      return ok({ user: 'viewer', admin: false, stores: [{ uid: 'us', configured: true }, { uid: 'bare', configured: false }] });
+      return ok({ user: 'viewer', admin: this.admin, stores: this.baseStores });
     }
     if (url === 'api/account/merchants') {
       const q = params.get('q')?.toLowerCase();
@@ -132,13 +126,14 @@ export class AccountBackend {
     if (/^api\/account\/merchants\/[^/]+\/payment-method-settings$/.test(url)) {
       const storeId = params.get('storeId');
       const businessLineId = params.get('businessLineId');
-      return ok(
-        paged(
+      return ok({
+        page: paged(
           this.settings.filter(
             (s) => (!storeId || s.storeIds?.includes(storeId)) && (!businessLineId || s.businessLineId === businessLineId),
           ),
         ),
-      );
+        typesWithErrors: this.typesWithErrors,
+      });
     }
     if ((match = /^api\/account\/merchants\/[^/]+\/payment-method-settings\/([^/]+)$/.exec(url))) {
       const id = decodeURIComponent(match[1]);
@@ -166,7 +161,6 @@ function setting(
   return { id, type, enabled, allowed, verificationStatus, currencies, countries, storeIds, businessLineId };
 }
 
-/** The envelope the servlet answers a refused request with. */
 export function envelope(code: string, message: string, correlationId: string): ApiError {
   return { code, message, correlationId };
 }

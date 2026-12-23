@@ -6,7 +6,6 @@ import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.page.ListQuery;
 
-/** The merchant accounts of the store's Adyen account; {@code q} and {@code status} search the whole set. */
 public class AccountMerchantsRoute extends AbstractAccountRoute
 {
 	public AccountMerchantsRoute()

@@ -23,6 +23,28 @@ describe('MerchantStoresPage', () => {
     expect(cells).toEqual(['ST0001', 'StubStore01', 'Stub store 1', 'active', 'Stub City, NL', 'BL01']);
   });
 
+  it('shows the store status as a coloured tag', async () => {
+    const { root } = await openPage(backend, URL, MerchantStoresPage);
+
+    const tag = rows(root)[0].querySelector('b-tag');
+    expect(tag?.textContent?.trim()).toBe('active');
+    expect(tag?.className).toContain('b-tag--green');
+  });
+
+  it('offers no page size for ten stores or fewer', async () => {
+    backend.adyenStores = backend.adyenStores.slice(0, 10);
+    const { root } = await openPage(backend, URL, MerchantStoresPage);
+
+    expect(rows(root).length).toBe(10);
+    expect(root.querySelector('.b-data-grid__page-size')).toBeNull();
+  });
+
+  it('offers a page size for more than ten stores', async () => {
+    const { root } = await openPage(backend, URL, MerchantStoresPage);
+
+    expect(root.querySelector('.b-data-grid__page-size')).not.toBeNull();
+  });
+
   it('shows the eleventh store after paging', async () => {
     const opened = await openPage(backend, URL, MerchantStoresPage);
     expect(firstColumn(opened.root)).toHaveLength(10);

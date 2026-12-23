@@ -23,7 +23,10 @@ export class CockpitApiService {
    * is the one the user already holds in Backoffice; nothing here logs in. Shared, because the shell
    * and the page both need it and one round trip serves both.
    */
-  readonly bootstrap$: Observable<Bootstrap> = this.http
-    .get<Bootstrap>('api/bootstrap')
-    .pipe(shareReplay({ bufferSize: 1, refCount: false }));
+  readonly bootstrap$: Observable<Bootstrap> = this.loadBootstrap().pipe(shareReplay({ bufferSize: 1, refCount: false }));
+
+  /** Uncached, for a page that must see a store connected since the app started. */
+  loadBootstrap(): Observable<Bootstrap> {
+    return this.http.get<Bootstrap>('api/bootstrap');
+  }
 }

@@ -6,21 +6,16 @@ import { ApiError } from '../../core/api-error';
 import { toApiError } from '../../core/api-error-handling';
 import { BTagColor } from '../../bento';
 
-/** What a page shows of one load: data once it arrived, the error envelope when it failed. */
 export interface Loaded<T> {
   loading: boolean;
-  /** Kept while the next load runs, so a grid can dim the page it shows instead of blanking it. */
+  /** Kept while the next load runs, so the grid dims instead of going blank. */
   data: T | null;
   error: ApiError | null;
 }
 
 /**
- * Loads again whenever `key` changes; a newer key abandons the request still running for the older one.
- * Must be called where `inject` works (a field initialiser).
- *
- * `identity` names what is being read (the store and the merchant, say). When it changes the data of the
- * previous identity is dropped at once, so the page never shows one merchant under another one's address; a
- * change of page, filter or a reload keeps it until the new answer arrives.
+ * Loads again whenever `key` changes and drops the request still running. When `identity` changes too (another
+ * store or merchant), the old data is cleared at once. Needs an injection context.
  */
 export function loadOnChange<K, T>(
   key: Signal<K>,
@@ -49,18 +44,15 @@ export function loadOnChange<K, T>(
   return toSignal(state$, { initialValue: initial });
 }
 
-/** Adyen's status text decides the colour; an unknown status is grey, never rewritten. */
 export function statusColor(status: string | undefined): BTagColor {
   switch (status?.trim().toLowerCase()) {
     case 'active':
       return 'green';
     case 'closed':
     case 'inactive':
-    case 'suspended':
       return 'red';
-    case 'pending':
     case 'preactive':
-    case 'inactivewithaccountholder':
+    case 'inactivewithmodifications':
       return 'orange';
     default:
       return 'grey';

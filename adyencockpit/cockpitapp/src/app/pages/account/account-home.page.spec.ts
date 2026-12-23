@@ -6,7 +6,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { accountRoutes } from './account.routes';
 import { AccountHomePage } from './account-home.page';
 import { AccountBackend } from './testing/account-backend';
-import { openPage } from './testing/account-harness';
+import { openPage, settle } from './testing/account-harness';
+import { MerchantsPage } from './merchants.page';
 
 describe('AccountHomePage', () => {
   it('links each configured base store to its merchants and flags one without a key', async () => {
@@ -15,6 +16,44 @@ describe('AccountHomePage', () => {
     expect(root.querySelector('a[href="/account/us/merchants"]')).not.toBeNull();
     expect(root.querySelector('a[href="/account/bare/merchants"]')).toBeNull();
     expect(root.textContent).toContain('No Management API key');
+  });
+
+  it('reads the base stores again on every visit', async () => {
+    const backend = new AccountBackend();
+    const { harness } = await openPage(backend, '/account', AccountHomePage);
+    await harness.navigateByUrl('/account/us/merchants', MerchantsPage);
+    await settle(harness);
+    backend.baseStores = [{ uid: 'bare', configured: true }];
+
+    await harness.navigateByUrl('/account', AccountHomePage);
+    await settle(harness);
+
+    expect(backend.to(/bootstrap$/).length).toBe(2);
+    expect(harness.routeNativeElement?.querySelector('a[href="/account/bare/merchants"]')).not.toBeNull();
+  });
+
+  it('offers to connect a store to an administrator only', async () => {
+    const backend = new AccountBackend();
+    backend.admin = true;
+    const { root } = await openPage(backend, '/account', AccountHomePage);
+
+    expect(root.querySelector('a[href="/setup"]')?.textContent?.trim()).toBe('Connect Adyen');
+    expect(root.textContent).not.toContain('Ask an administrator');
+  });
+
+  it('tells anyone else to ask an administrator', async () => {
+    const { root } = await openPage(new AccountBackend(), '/account', AccountHomePage);
+
+    expect(root.querySelector('a[href="/setup"]')).toBeNull();
+    expect(root.textContent).toContain('Ask an administrator to connect this store.');
+  });
+
+  it('carries the title of the menu entry', async () => {
+    const { root } = await openPage(new AccountBackend(), '/account', AccountHomePage);
+
+    expect(root.querySelector('b-page-header')?.textContent).toContain('Merchants');
+    expect(accountRoutes[0].title).toBe('Merchants');
+    expect(accountRoutes[0].data?.['breadcrumb']).toBe('Merchants');
   });
 
   it('says so when the base stores cannot be loaded', async () => {

@@ -7,9 +7,8 @@ import { MerchantsPage } from './merchants.page';
 import { PaymentMethodSettingPage } from './payment-method-setting.page';
 import { PaymentMethodSettingsPage } from './payment-method-settings.page';
 
-/** The Adyen account browser; the base store is the first path parameter of every page. */
 export const accountRoutes: Routes = [
-  { path: 'account', component: AccountHomePage, title: 'Adyen account', data: { breadcrumb: 'Adyen account' } },
+  { path: 'account', component: AccountHomePage, title: 'Merchants', data: { breadcrumb: 'Merchants' } },
   { path: 'account/:store/merchants', component: MerchantsPage, title: 'Merchant accounts', data: { breadcrumb: 'Merchant accounts' } },
   {
     path: 'account/:store/merchants/:merchantId',

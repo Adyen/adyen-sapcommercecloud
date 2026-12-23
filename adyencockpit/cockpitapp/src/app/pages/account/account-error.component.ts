@@ -1,12 +1,19 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 import { BAlert, BButton } from '../../bento';
 import { ApiError } from '../../core/api-error';
+import { SESSION_ENDED_CODE } from '../../core/api-error-handling';
+import { CockpitApiService } from '../../core/cockpit-api.service';
 
-/** A failed load: what the server said, the reference to quote, and a way to try again. */
+/** Asking again gives the same answer. */
+const NOT_RETRYABLE = ['REQUEST_REJECTED', 'UNKNOWN_STORE', 'INVALID_REQUEST', SESSION_ENDED_CODE];
+
 @Component({
   selector: 'adyen-account-error',
-  imports: [BAlert, BButton],
+  imports: [RouterLink, BAlert, BButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <b-alert variant="critical" [title]="title()">
@@ -14,9 +21,14 @@ import { ApiError } from '../../core/api-error';
       @if (error().correlationId) {
         <div class="reference">Reference: <code>{{ error().correlationId }}</code></div>
       }
-      @if (retryable()) {
+      @if (canRetry() || admin()) {
         <div bAlertActions>
-          <button bButton type="button" variant="secondary" [condensed]="true" (click)="retry.emit()">Try again</button>
+          @if (canRetry()) {
+            <button bButton type="button" variant="secondary" [condensed]="true" (click)="retry.emit()">Try again</button>
+          }
+          @if (admin()) {
+            <a bButton variant="secondary" [condensed]="true" routerLink="/setup">Connect Adyen</a>
+          }
         </div>
       }
     </b-alert>
@@ -26,7 +38,24 @@ import { ApiError } from '../../core/api-error';
 export class AccountError {
   readonly error = input.required<ApiError>();
   readonly title = input('The Adyen account could not be read');
-  /** False where there is nothing to repeat from here, so no button is offered. */
   readonly retryable = input(true);
   readonly retry = output<void>();
+
+  protected readonly canRetry = computed(() => this.retryable() && !NOT_RETRYABLE.includes(this.error().code));
+
+  private readonly api = inject(CockpitApiService);
+  /** True only for an administrator looking at a rejected request. */
+  protected readonly admin = toSignal(
+    toObservable(this.error).pipe(
+      switchMap((error) =>
+        error.code === 'REQUEST_REJECTED'
+          ? this.api.bootstrap$.pipe(
+              map((bootstrap) => bootstrap.admin),
+              catchError(() => of(false)),
+            )
+          : of(false),
+      ),
+    ),
+    { initialValue: false },
+  );
 }

@@ -2,7 +2,7 @@ import { Router } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 
 import { AccountBackend, envelope } from './testing/account-backend';
-import { openPage, rows, settle, typeInto } from './testing/account-harness';
+import { enterInto, openPage, rows, settle, type } from './testing/account-harness';
 import { PaymentMethodSettingPage } from './payment-method-setting.page';
 import { PaymentMethodSettingsPage } from './payment-method-settings.page';
 
@@ -44,7 +44,7 @@ describe('PaymentMethodSettingsPage', () => {
   it('passes the Adyen store filter and shows only its settings', async () => {
     const opened = await openPage(backend, URL, PaymentMethodSettingsPage);
 
-    await typeInto(opened, 'Adyen store ID', 'ST0003');
+    await enterInto(opened, 'Adyen store ID', 'ST0003');
 
     const request = backend.to(/payment-method-settings$/).at(-1)!;
     expect(request.params.get('storeId')).toBe('ST0003');
@@ -55,7 +55,7 @@ describe('PaymentMethodSettingsPage', () => {
   it('passes the business line filter', async () => {
     const opened = await openPage(backend, URL, PaymentMethodSettingsPage);
 
-    await typeInto(opened, 'Business line ID', 'BL01');
+    await enterInto(opened, 'Business line ID', 'BL01');
 
     const request = backend.to(/payment-method-settings$/).at(-1)!;
     expect(request.params.get('businessLineId')).toBe('BL01');
@@ -64,7 +64,7 @@ describe('PaymentMethodSettingsPage', () => {
 
   it('starts again with empty filters when the address names another merchant', async () => {
     const opened = await openPage(backend, URL, PaymentMethodSettingsPage);
-    await typeInto(opened, 'Adyen store ID', 'ST0003');
+    await enterInto(opened, 'Adyen store ID', 'ST0003');
 
     await opened.harness.navigateByUrl('/account/us/merchants/StubMerchantB/payment-method-settings', PaymentMethodSettingsPage);
     await settle(opened.harness);
@@ -78,12 +78,67 @@ describe('PaymentMethodSettingsPage', () => {
 
   it('does not repeat the filter in force when the same text is typed again', async () => {
     const opened = await openPage(backend, URL, PaymentMethodSettingsPage);
-    await typeInto(opened, 'Adyen store ID', 'ST0001');
+    await enterInto(opened, 'Adyen store ID', 'ST0001');
     const before = backend.to(/payment-method-settings$/).length;
 
-    await typeInto(opened, 'Adyen store ID', 'ST0001');
+    await enterInto(opened, 'Adyen store ID', 'ST0001');
 
     expect(backend.to(/payment-method-settings$/).length).toBe(before);
+  });
+
+  it('does not apply a filter while it is being typed, only when the field loses focus', async () => {
+    const opened = await openPage(backend, URL, PaymentMethodSettingsPage);
+    const before = backend.to(/payment-method-settings$/).length;
+
+    const input = type(opened.root, 'Adyen store ID', 'ST0003');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await settle(opened.harness);
+    expect(backend.to(/payment-method-settings$/).length).toBe(before);
+
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await settle(opened.harness);
+    expect(backend.to(/payment-method-settings$/).at(-1)?.params.get('storeId')).toBe('ST0003');
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await settle(opened.harness);
+    expect(backend.to(/payment-method-settings$/).length).toBe(before + 1);
+  });
+
+  for (const [field, label] of [['storeId', 'Adyen store ID'], ['businessLineId', 'Business line ID']]) {
+    it(`shows a refused ${field} at its input and keeps the filters usable`, async () => {
+      const opened = await openPage(backend, URL, PaymentMethodSettingsPage);
+      backend.failure = {
+        status: 400,
+        body: { ...envelope('INVALID_REQUEST', `The ${field} is not valid.`, 'corr-5'), field },
+      };
+
+      await enterInto(opened, label, 'bad id');
+
+      const errors = Array.from(opened.root.querySelectorAll('.b-error-message'));
+      expect(errors.map((e) => e.textContent?.trim())).toEqual([`The ${field} is not valid.`]);
+      expect(errors[0].closest('b-input-field')?.querySelector('label')?.textContent).toContain(label);
+      expect(opened.root.querySelector('adyen-account-error')).toBeNull();
+      expect(opened.root.querySelector('b-skeleton')).toBeNull();
+
+      backend.failure = null;
+      await enterInto(opened, label, '');
+      expect(opened.root.querySelector('.b-error-message')).toBeNull();
+      expect(rows(opened.root).length).toBe(3);
+    });
+  }
+
+  it('warns which payment method types Adyen could not load', async () => {
+    backend.typesWithErrors = ['klarna', 'swish'];
+    const { root } = await openPage(backend, URL, PaymentMethodSettingsPage);
+
+    const alert = root.querySelector('b-alert.b-alert--warning');
+    expect(alert?.textContent).toContain('Some payment methods are missing');
+    expect(alert?.textContent).toContain('Adyen could not load: klarna, swish. The list may be incomplete.');
+  });
+
+  it('shows no such warning when every type was loaded', async () => {
+    const { root } = await openPage(backend, URL, PaymentMethodSettingsPage);
+
+    expect(root.querySelector('b-alert')).toBeNull();
   });
 
   it('opens the details of the clicked setting', async () => {

@@ -9,7 +9,6 @@ import { listOf, present, yesNo } from './account-format';
 import { loadOnChange } from './account-load';
 import { MerchantNav } from './merchant-nav.component';
 
-/** One payment method setting: the schema fields as a list, then the complete Adyen JSON. */
 @Component({
   selector: 'adyen-payment-method-setting-page',
   imports: [RouterLink, AccountError, BCard, BJsonViewer, BPageHeader, BSkeleton, BStructuredList, MerchantNav],
@@ -18,7 +17,7 @@ import { MerchantNav } from './merchant-nav.component';
   styles: [':host .stack { display: flex; flex-direction: column; gap: var(--b-spacer-070); }'],
   template: `
     <b-page-header [title]="title()" description="Payment method setting read from Adyen." />
-    <adyen-merchant-nav [store]="store()" [merchantId]="merchantId()" current="payment-methods" />
+    <adyen-merchant-nav [store]="store()" [merchantId]="merchantId()" />
     <p><a [routerLink]="['/account', store(), 'merchants', merchantId(), 'payment-method-settings']">Back to the payment method settings</a></p>
 
     @if (loaded().error; as error) {

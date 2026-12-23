@@ -9,9 +9,8 @@ import { toApiError } from '../../core/api-error-handling';
 import { ApiError } from '../../core/api-error';
 import { AccountError } from './account-error.component';
 
-type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[] } | { state: 'failed'; error: ApiError };
+type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[]; admin: boolean } | { state: 'failed'; error: ApiError };
 
-/** Entry of the Adyen account section: pick the base store whose Adyen account to browse. */
 @Component({
   selector: 'adyen-account-home-page',
   imports: [RouterLink, AccountError, BButton, BCard, BEmptyState, BPageHeader, BSkeleton, BTag],
@@ -23,7 +22,7 @@ type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[] } | { 
     .uid { min-width: 240px; font-weight: 600; }
   `],
   template: `
-    <b-page-header title="Adyen account"
+    <b-page-header title="Merchants"
                    description="Choose a base store. Its Management API key decides which merchant accounts you can see." />
     @switch (load().state) {
       @case ('failed') {
@@ -45,7 +44,11 @@ type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[] } | { 
                     <a bButton variant="secondary" [condensed]="true" [routerLink]="['/account', store.uid, 'merchants']">Browse merchant accounts</a>
                   } @else {
                     <b-tag color="orange">No Management API key</b-tag>
-                    <a bButton variant="tertiary" [condensed]="true" routerLink="/setup">Connect Adyen</a>
+                    @if (admin()) {
+                      <a bButton variant="tertiary" [condensed]="true" routerLink="/setup">Connect Adyen</a>
+                    } @else {
+                      <span>Ask an administrator to connect this store.</span>
+                    }
                   }
                 </li>
               }
@@ -58,8 +61,8 @@ type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[] } | { 
 })
 export class AccountHomePage {
   protected readonly load = toSignal(
-    inject(CockpitApiService).bootstrap$.pipe(
-      map((data): Load => ({ state: 'ready', stores: data.stores })),
+    inject(CockpitApiService).loadBootstrap().pipe(
+      map((data): Load => ({ state: 'ready', stores: data.stores, admin: data.admin })),
       catchError((err: unknown) => of<Load>({ state: 'failed', error: toApiError(err) })),
     ),
     { initialValue: { state: 'loading' } as Load },
@@ -68,6 +71,11 @@ export class AccountHomePage {
   protected readonly stores = computed(() => {
     const load = this.load();
     return load.state === 'ready' ? load.stores : [];
+  });
+
+  protected readonly admin = computed(() => {
+    const load = this.load();
+    return load.state === 'ready' && load.admin;
   });
 
   protected readonly failure = computed<ApiError | null>(() => {

@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
@@ -18,6 +20,7 @@ import com.adyen.cockpit.account.dto.MerchantDetails;
 import com.adyen.cockpit.account.dto.MerchantHint;
 import com.adyen.cockpit.account.dto.MerchantPage;
 import com.adyen.cockpit.account.dto.PaymentMethodSetting;
+import com.adyen.cockpit.account.dto.PaymentMethodSettingsPage;
 import com.adyen.cockpit.api.CockpitApiException;
 import com.adyen.cockpit.api.CockpitJson;
 import com.adyen.cockpit.api.ErrorCode;
@@ -30,33 +33,25 @@ import com.adyen.cockpit.setup.ManagementApiClient.Response;
 
 import de.hybris.platform.store.BaseStoreModel;
 
-/**
- * {@link AccountService} on the untyped {@link ManagementApiClient}: Adyen's JSON is read into the cockpit's own
- * records, so the cockpit does not depend on the Adyen Java library.
- *
- * <p>Identifiers taken from a request (merchant id, payment method id, the filters forwarded to Adyen) are
- * checked against {@link #SAFE_ID} instead of being encoded. They end up in a URL the client hands to Spring's
- * {@code RestTemplate}, which would encode an already encoded {@code %} a second time; an identifier of Adyen
- * never needs more than letters, digits, dot, dash and underscore, and refusing the rest rules out a value that
- * changes the path or the query.</p>
- */
 public class DefaultAccountService implements AccountService
 {
-	/** Largest page Adyen allows for these listings; used when the whole merchant set is read. */
+	/** Largest page Adyen allows. */
 	protected static final int SCAN_PAGE_SIZE = 100;
 	protected static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,127}");
 
+	/** A scan that hits one of these after the first page keeps what it has. */
+	protected static final Set<ErrorCode> TEMPORARY_FAILURES = Set.of(ErrorCode.PROVIDER_TIMEOUT,
+			ErrorCode.PROVIDER_UNREACHABLE, ErrorCode.PROVIDER_RATE_LIMITED);
+
+	private final PageTranslators pageTranslators = new PageTranslators();
 	private ManagementApiClient managementApiClient;
-	private PageTranslators pageTranslators = new PageTranslators();
 	private LongSupplier clock = System::currentTimeMillis;
-	private long scanBudgetMs = SCAN_BUDGET_MS;
 
 	@Override
 	public MerchantPage merchants(final BaseStoreModel store, final PageRequest page, final String query,
 			final Collection<String> statuses)
 	{
-		final List<String> wantedStatuses = statuses == null ? List.of()
-				: statuses.stream().filter(StringUtils::isNotBlank).map(String::trim).toList();
+		final List<String> wantedStatuses = statuses == null ? List.of() : List.copyOf(statuses);
 		final String text = StringUtils.trimToNull(query);
 		if (text == null && wantedStatuses.isEmpty())
 		{
@@ -67,7 +62,6 @@ public class DefaultAccountService implements AccountService
 		return searched(store, page, text, wantedStatuses);
 	}
 
-	/** Reads every page of Adyen's listing (to the cap), filters it, and pages the matches. */
 	protected MerchantPage searched(final BaseStoreModel store, final PageRequest page, final String text,
 			final List<String> statuses)
 	{
@@ -77,8 +71,21 @@ public class DefaultAccountService implements AccountService
 		final long startedAt = clock.getAsLong();
 		for (int number = 1;; number++)
 		{
-			final Map<String, Object> body = read(store, "/merchants" + paging(number, SCAN_PAGE_SIZE),
-					"the merchant accounts");
+			final Map<String, Object> body;
+			try
+			{
+				body = read(store, "/merchants" + paging(number, SCAN_PAGE_SIZE), "the merchant accounts",
+						SCAN_BUDGET_MS - (clock.getAsLong() - startedAt));
+			}
+			catch (final CockpitApiException e)
+			{
+				if (number == 1 || !TEMPORARY_FAILURES.contains(e.code()))
+				{
+					throw e;
+				}
+				truncatedReason = MerchantPage.TIME;
+				break;
+			}
 			final List<Merchant> items = items(body, Merchant.class);
 			scanned += items.size();
 			for (final Merchant merchant : items)
@@ -97,9 +104,9 @@ public class DefaultAccountService implements AccountService
 				truncatedReason = MerchantPage.LIMIT;
 				break;
 			}
-			if (clock.getAsLong() - startedAt >= scanBudgetMs)
+			if (clock.getAsLong() - startedAt >= SCAN_BUDGET_MS)
 			{
-				// The scan shares one budget: an account with many slow pages must not hold a request thread for minutes.
+				// Many slow pages must not hold a request thread for minutes.
 				truncatedReason = MerchantPage.TIME;
 				break;
 			}
@@ -111,7 +118,6 @@ public class DefaultAccountService implements AccountService
 				Long.valueOf(matches.size()), next), truncatedReason != null, truncatedReason, MAX_MERCHANTS_SCANNED);
 	}
 
-	/** The merchant has one of the statuses (when any are given) and the text is in its id, name or city. */
 	protected boolean matches(final Merchant merchant, final String text, final List<String> statuses)
 	{
 		if (!statuses.isEmpty() && statuses.stream().noneMatch(s -> s.equalsIgnoreCase(merchant.status())))
@@ -136,8 +142,7 @@ public class DefaultAccountService implements AccountService
 	{
 		final Map<String, Object> body = read(store, "/merchants/" + safe(merchantId, "merchantId"), "this merchant account");
 		final Merchant merchant = convert(body, Merchant.class);
-		// The hints compare the merchant with this store's configuration, so they only make sense for the store's
-		// own merchant account; another merchant of the same company says nothing about this store.
+		// The hints compare with this store's configuration, so they only fit its own merchant account.
 		final boolean own = StringUtils.isNotBlank(store.getAdyenMerchantAccount())
 				&& store.getAdyenMerchantAccount().trim().equalsIgnoreCase(merchantId.trim());
 		return new MerchantDetails(merchant, own ? hints(merchant, store) : List.of());
@@ -153,7 +158,7 @@ public class DefaultAccountService implements AccountService
 	}
 
 	@Override
-	public Page<PaymentMethodSetting> paymentMethodSettings(final BaseStoreModel store, final String merchantId,
+	public PaymentMethodSettingsPage paymentMethodSettings(final BaseStoreModel store, final String merchantId,
 			final PageRequest page, final String storeId, final String businessLineId)
 	{
 		final StringBuilder path = new StringBuilder("/merchants/").append(safe(merchantId, "merchantId"))
@@ -168,8 +173,8 @@ public class DefaultAccountService implements AccountService
 		{
 			path.append("&businessLineId=").append(safe(businessLine, "businessLineId"));
 		}
-		return adyenPage(read(store, path.toString(), "the payment method settings of this merchant account"), page,
-				PaymentMethodSetting.class);
+		final Map<String, Object> body = read(store, path.toString(), "the payment method settings of this merchant account");
+		return new PaymentMethodSettingsPage(adyenPage(body, page, PaymentMethodSetting.class), typesWithErrors(body));
 	}
 
 	@Override
@@ -183,7 +188,6 @@ public class DefaultAccountService implements AccountService
 
 	// --- hints -----------------------------------------------------------------------------------------
 
-	/** What the merchant account says that the store's own configuration contradicts. Empty when they agree. */
 	protected List<MerchantHint> hints(final Merchant merchant, final BaseStoreModel store)
 	{
 		final List<MerchantHint> hints = new ArrayList<>();
@@ -200,12 +204,7 @@ public class DefaultAccountService implements AccountService
 		return hints;
 	}
 
-	/**
-	 * A store that captures immediately needs the merchant capture delay {@code immediate}. Any other store
-	 * captures by itself in the plugin, so the merchant account must not capture too: the only agreeing delay is
-	 * {@code manual}; {@code immediate} or a number of days would capture a second time. No hint when Adyen did
-	 * not send a delay.
-	 */
+	/** A store that does not capture immediately captures through the plugin, so Adyen must be on {@code manual}. */
 	protected MerchantHint captureDelayHint(final Merchant merchant, final BaseStoreModel store)
 	{
 		final String delay = StringUtils.trimToNull(merchant.captureDelay());
@@ -224,14 +223,11 @@ public class DefaultAccountService implements AccountService
 						+ "', so Adyen captures them too. Payments may be captured twice. Set the capture delay to 'manual'.");
 	}
 
-	/**
-	 * The store's endpoint prefix must be one of the merchant's live prefixes. A live store without any prefix is
-	 * reported too, because live requests need it; a test store without one is normal.
-	 */
+	/** A live store needs a prefix; a test store without one is normal. */
 	protected MerchantHint livePrefixHint(final Merchant merchant, final BaseStoreModel store)
 	{
 		final List<String> live = merchant.dataCenters() == null ? List.of()
-				: merchant.dataCenters().stream().map(DataCenter::livePrefix).filter(StringUtils::isNotBlank)
+				: merchant.dataCenters().stream().filter(Objects::nonNull).map(DataCenter::livePrefix).filter(StringUtils::isNotBlank)
 						.map(String::trim).toList();
 		if (live.isEmpty())
 		{
@@ -255,21 +251,26 @@ public class DefaultAccountService implements AccountService
 
 	// --- reading Adyen ---------------------------------------------------------------------------------
 
-	/**
-	 * One GET with the store's key. A failure becomes a {@link CockpitApiException}: a store without a key is
-	 * {@code REQUEST_REJECTED} (a 422, the merchant's to fix, and nothing was sent), anything else the
-	 * {@code PROVIDER_*} code the client classified, with a message that names what could not be read.
-	 */
 	protected Map<String, Object> read(final BaseStoreModel store, final String path, final String what)
 	{
-		final Response response = managementApiClient.get(store, path);
+		return body(managementApiClient.get(store, path), what);
+	}
+
+	protected Map<String, Object> read(final BaseStoreModel store, final String path, final String what,
+			final long deadlineMs)
+	{
+		return body(managementApiClient.get(store, path, deadlineMs), what);
+	}
+
+	protected Map<String, Object> body(final Response response, final String what)
+	{
 		if (response.ok())
 		{
 			return response.body();
 		}
 		if (response.failure() == Failure.MISCONFIGURED)
 		{
-			// A bad stored endpoint is the store's to fix; PROVIDER_MISCONFIGURED would be an HTTP 500.
+			// PROVIDER_MISCONFIGURED would be an HTTP 500.
 			throw new CockpitApiException(ErrorCode.REQUEST_REJECTED, "The stored Adyen Management API key or endpoint of"
 					+ " this store cannot be used. Check the store's Adyen settings.", "store", null);
 		}
@@ -285,7 +286,6 @@ public class DefaultAccountService implements AccountService
 		throw response.error().toException(failureMessage(response.error().code(), what));
 	}
 
-	/** English text for a merchant; null leaves the generic message of the error code. */
 	protected String failureMessage(final ErrorCode code, final String what)
 	{
 		return switch (code)
@@ -299,7 +299,7 @@ public class DefaultAccountService implements AccountService
 		};
 	}
 
-	/** The id if it is a plain identifier; blank or anything that could change the URL is INVALID_REQUEST. */
+	/** Checked, not encoded: RestTemplate would encode an encoded value again. */
 	protected String safe(final String value, final String field)
 	{
 		final String trimmed = StringUtils.trimToNull(value);
@@ -331,7 +331,13 @@ public class DefaultAccountService implements AccountService
 				&& next.get("href") instanceof String href && StringUtils.isNotBlank(href);
 	}
 
-	/** The {@code data} entries as records; no {@code data} (an empty account) is an empty list. */
+	protected List<String> typesWithErrors(final Map<String, Object> body)
+	{
+		return body.get("typesWithErrors") instanceof List<?> types
+				? types.stream().filter(String.class::isInstance).map(String.class::cast).toList()
+				: List.of();
+	}
+
 	protected <T> List<T> items(final Map<String, Object> body, final Class<T> type)
 	{
 		if (!(body.get("data") instanceof List<?> data))
@@ -367,19 +373,8 @@ public class DefaultAccountService implements AccountService
 		this.managementApiClient = managementApiClient;
 	}
 
-	/** For tests: the clock the scan budget is measured on. */
 	public void setClock(final LongSupplier clock)
 	{
 		this.clock = clock;
-	}
-
-	public void setScanBudgetMs(final long scanBudgetMs)
-	{
-		this.scanBudgetMs = scanBudgetMs;
-	}
-
-	public void setPageTranslators(final PageTranslators pageTranslators)
-	{
-		this.pageTranslators = pageTranslators;
 	}
 }

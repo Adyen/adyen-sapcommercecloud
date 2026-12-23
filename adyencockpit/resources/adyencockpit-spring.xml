@@ -66,7 +66,6 @@
           class="com.adyen.cockpit.account.routes.AccountPaymentMethodSettingRoute"
           parent="adyencockpitAccountRouteParent"/>
 
-    <!-- Shared wiring of the account browser routes; abstract, so it is not a route itself. -->
     <bean id="adyencockpitAccountRouteParent" abstract="true">
         <property name="accountService" ref="adyencockpitAccountService"/>
         <property name="baseStoreService" ref="baseStoreService"/>

@@ -1,10 +1,6 @@
 import { Page } from './page.types';
 
-/**
- * Mirrors the records the account routes answer with (com.adyen.cockpit.account.dto). The field names are the
- * Adyen Management API v3 names. The backend leaves out a field Adyen did not send, so every field is optional
- * and a page must render nothing for a missing one.
- */
+/** Mirrors com.adyen.cockpit.account.dto. The backend leaves out what Adyen did not send, so fields are optional. */
 
 export interface DataCenter {
   name?: string;
@@ -23,7 +19,6 @@ export interface Merchant {
   pricingPlan?: string;
   reference?: string;
   shopWebAddress?: string;
-  /** Adyen's own value, for example `Active`; nothing is invented. */
   status?: string;
 }
 
@@ -35,16 +30,15 @@ export interface MerchantHint {
   message: string;
 }
 
-/** `GET /account/merchants/{merchantId}`. `hints` is empty unless the merchant is the store's own. */
+/** `hints` is empty unless the merchant is the store's own. */
 export interface MerchantDetails {
   merchant: Merchant;
   hints: MerchantHint[];
 }
 
-/** Why a search stopped before the end of the account: it read `scanLimit` merchants, or ran out of time. */
 export type TruncatedReason = 'LIMIT' | 'TIME';
 
-/** `GET /account/merchants`. `truncated` is only ever true for a search or status filter. */
+/** `truncated` is only true for a search or status filter that stopped early. */
 export interface MerchantPage {
   page: Page<Merchant>;
   truncated: boolean;
@@ -67,7 +61,7 @@ export interface SplitConfiguration {
   splitConfigurationId?: string;
 }
 
-/** A store of an Adyen merchant account; not a SAP Commerce base store. */
+/** A store in Adyen, not a SAP Commerce base store. */
 export interface AdyenStore {
   id?: string;
   reference?: string;
@@ -82,6 +76,12 @@ export interface AdyenStore {
   externalReferenceId?: string;
 }
 
+export interface PaymentMethodSettingsPage {
+  page: Page<PaymentMethodSetting>;
+  /** Payment method types Adyen failed to load. */
+  typesWithErrors: string[];
+}
+
 export interface PaymentMethodSetting {
   id?: string;
   type?: string;
@@ -90,12 +90,11 @@ export interface PaymentMethodSetting {
   verificationStatus?: string;
   currencies?: string[];
   countries?: string[];
-  /** Plural: the Adyen stores the setting applies to. */
   storeIds?: string[];
   businessLineId?: string;
   customRoutingFlags?: string[];
   shopperInteraction?: string;
   reference?: string;
-  /** The complete Adyen JSON; set on a details answer only. */
+  /** The complete Adyen JSON; details only. */
   raw?: Record<string, unknown>;
 }

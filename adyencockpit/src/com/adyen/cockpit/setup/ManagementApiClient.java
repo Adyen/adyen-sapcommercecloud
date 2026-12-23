@@ -259,6 +259,12 @@ public class ManagementApiClient implements DisposableBean
 		return forStore(store, HttpMethod.GET, path, null);
 	}
 
+	/** A GET whose retries end at the caller's deadline, if that is shorter than the client's own. */
+	public Response get(final BaseStoreModel store, final String path, final long overallDeadlineMs)
+	{
+		return forStore(store, HttpMethod.GET, path, null, Math.min(overallDeadlineMs, this.overallDeadlineMs));
+	}
+
 	public Response post(final BaseStoreModel store, final String path, final Object body)
 	{
 		return forStore(store, HttpMethod.POST, path, body);
@@ -276,6 +282,12 @@ public class ManagementApiClient implements DisposableBean
 
 	private Response forStore(final BaseStoreModel store, final HttpMethod method, final String path, final Object body)
 	{
+		return forStore(store, method, path, body, overallDeadlineMs);
+	}
+
+	private Response forStore(final BaseStoreModel store, final HttpMethod method, final String path, final Object body,
+			final long deadlineMs)
+	{
 		final String key = StringUtils.trimToNull(store.getAdyenManagementApiKey());
 		if (key == null)
 		{
@@ -285,7 +297,7 @@ public class ManagementApiClient implements DisposableBean
 			return new Response(Map.of(), Failure.NO_KEY, 0,
 					new ProviderError(ErrorCode.PROVIDER_MISCONFIGURED, Provider.ADYEN, null, null), detail);
 		}
-		return execute(endpointFor(store) + path, method, body, key);
+		return execute(endpointFor(store) + path, method, body, key, deadlineMs);
 	}
 
 	/** The endpoint of the environment the store's test mode names. */
@@ -318,6 +330,12 @@ public class ManagementApiClient implements DisposableBean
 	/** One call with the retry policy: GET only, bounded in attempts and in total time, honouring Retry-After. */
 	protected Response execute(final String url, final HttpMethod method, final Object body, final String apiKey)
 	{
+		return execute(url, method, body, apiKey, overallDeadlineMs);
+	}
+
+	protected Response execute(final String url, final HttpMethod method, final Object body, final String apiKey,
+			final long deadlineMs)
+	{
 		final long startedAt = clock.getAsLong();
 		int attempt = 1;
 		Response response = exchange(url, method, body, apiKey);
@@ -332,10 +350,10 @@ public class ManagementApiClient implements DisposableBean
 			}
 			final long wait = delayBeforeRetry(response, attempt);
 			final long elapsed = clock.getAsLong() - startedAt;
-			if (elapsed + wait + MINIMAL_ATTEMPT_MS > overallDeadlineMs)
+			if (elapsed + wait + MINIMAL_ATTEMPT_MS > deadlineMs)
 			{
 				logLine(false, "Not retrying GET {}: the {} ms overall deadline would be exceeded.", pathOf(url),
-						overallDeadlineMs);
+						deadlineMs);
 				return response;
 			}
 			logLine(false, "Retrying GET {} in {} ms (attempt {} of {}).", pathOf(url), wait, attempt + 1, maxAttempts);

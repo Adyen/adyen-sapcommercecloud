@@ -4,7 +4,6 @@ import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.page.ListQuery;
 
-/** The payment method settings of a merchant account, optionally for one Adyen store or business line. */
 public class AccountPaymentMethodSettingsRoute extends AbstractAccountRoute
 {
 	public AccountPaymentMethodSettingsRoute()

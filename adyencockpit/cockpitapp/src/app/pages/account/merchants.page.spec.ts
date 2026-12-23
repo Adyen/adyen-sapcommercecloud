@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 
 import { AccountBackend, envelope } from './testing/account-backend';
-import { button, firstColumn, openPage, rows, settle, typeInto } from './testing/account-harness';
+import { button, choose, firstColumn, openPage, rows, settle, type, typeInto } from './testing/account-harness';
 import { MerchantsPage, SEARCH_DEBOUNCE_MS } from './merchants.page';
 
 describe('MerchantsPage', () => {
@@ -187,22 +187,26 @@ describe('MerchantsPage', () => {
   it('filters by status on the whole account', async () => {
     const opened = await openPage(backend, URL, MerchantsPage);
 
-    await typeInto(opened, 'Status', 'closed');
+    await choose(opened, 'Status', 'Closed');
 
-    expect(backend.to(/account\/merchants$/).at(-1)?.params.get('status')).toBe('closed');
+    expect(backend.to(/account\/merchants$/).at(-1)?.params.get('status')).toBe('Closed');
     expect(firstColumn(opened.root)).toEqual(['StubMerchant10', 'StubMerchant20', 'StubMerchant30', 'StubMerchant40']);
   });
 
   it('warns that a search covers the first merchants only when the backend hit its limit', async () => {
     backend.truncated = { reason: 'LIMIT', scanLimit: 1000 };
-    const { root } = await openPage(backend, URL, MerchantsPage);
+    const opened = await openPage(backend, URL, MerchantsPage);
+    await typeInto(opened, 'Search', 'stub');
+    const { root } = opened;
 
     expect(root.querySelector('b-alert')?.textContent).toContain('Search covers the first 1000 merchants only.');
   });
 
   it('warns that results may be incomplete when the search ran out of time', async () => {
     backend.truncated = { reason: 'TIME', scanLimit: 1000 };
-    const { root } = await openPage(backend, URL, MerchantsPage);
+    const opened = await openPage(backend, URL, MerchantsPage);
+    await typeInto(opened, 'Search', 'stub');
+    const { root } = opened;
 
     const text = root.querySelector('b-alert')?.textContent ?? '';
     expect(text).toContain('Search stopped before the whole account was read; results may be incomplete.');
@@ -230,6 +234,82 @@ describe('MerchantsPage', () => {
     await typeInto(opened, 'Search', 'needleville');
 
     expect(opened.root.textContent).not.toContain('company-level');
+  });
+
+  it('does not claim one merchant account while the list without the removed filter is loading', async () => {
+    const opened = await openPage(backend, URL, MerchantsPage);
+    await typeInto(opened, 'Search', 'needleville');
+    backend.gate = new Subject<void>();
+
+    (opened.root.querySelector('.b-data-grid__chip-remove') as HTMLButtonElement).click();
+    for (let i = 0; i < 4; i++) {
+      opened.harness.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    expect(opened.root.textContent).not.toContain('company-level');
+    backend.gate.next();
+    await settle(opened.harness);
+  });
+
+  it('offers Adyen\'s five statuses and Any', async () => {
+    const { root } = await openPage(backend, URL, MerchantsPage);
+
+    expect(Array.from(root.querySelectorAll('b-select option')).map((o) => o.textContent?.trim())).toEqual([
+      'Any', 'PreActive', 'Active', 'InactiveWithModifications', 'Inactive', 'Closed',
+    ]);
+  });
+
+  it('applies a chosen status at once, and Any removes it', async () => {
+    const opened = await openPage(backend, URL, MerchantsPage);
+
+    await choose(opened, 'Status', 'Closed');
+    expect(backend.to(/account\/merchants$/).at(-1)?.params.get('status')).toBe('Closed');
+    await choose(opened, 'Status', '');
+
+    expect(backend.to(/account\/merchants$/).at(-1)?.params.has('status')).toBe(false);
+  });
+
+  it('searches from two characters up and says so', async () => {
+    const opened = await openPage(backend, URL, MerchantsPage);
+    expect((opened.root.querySelector('b-input-field input') as HTMLInputElement).placeholder).toContain('at least 2 characters');
+    const before = backend.to(/account\/merchants$/).length;
+
+    await typeInto(opened, 'Search', 'n');
+    expect(backend.to(/account\/merchants$/).length).toBe(before);
+
+    await typeInto(opened, 'Search', 'ne');
+    expect(backend.to(/account\/merchants$/).at(-1)?.params.get('q')).toBe('ne');
+
+    await typeInto(opened, 'Search', 'n');
+    expect(backend.to(/account\/merchants$/).at(-1)?.params.has('q')).toBe(false);
+    expect((opened.root.querySelector('b-input-field input') as HTMLInputElement).value).toBe('n');
+  });
+
+  it('keeps one typed character out of a status choice', async () => {
+    const opened = await openPage(backend, URL, MerchantsPage);
+    type(opened.root, 'Search', 'n');
+
+    await choose(opened, 'Status', 'Closed');
+
+    expect(backend.to(/account\/merchants$/).at(-1)?.params.has('q')).toBe(false);
+  });
+
+  it('puts the error box below the filters', async () => {
+    backend.failure = { status: 502, body: envelope('PROVIDER_FORBIDDEN', 'No.', 'c') };
+    const { root } = await openPage(backend, URL, MerchantsPage);
+
+    const filters = root.querySelector('.filters')!;
+    const error = root.querySelector('adyen-account-error')!;
+    expect(filters.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('offers no page size for ten merchants or fewer', async () => {
+    backend.merchants = backend.merchants.slice(0, 10);
+    const { root } = await openPage(backend, URL, MerchantsPage);
+
+    expect(rows(root).length).toBe(10);
+    expect(root.querySelector('.b-data-grid__page-size')).toBeNull();
   });
 
   it('opens the details of the clicked merchant', async () => {

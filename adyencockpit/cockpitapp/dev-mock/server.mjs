@@ -11,10 +11,9 @@
 //  - POST /setup/provision: with a `storefrontOrigin` that contains "fail" the run is partial (422).
 //  - Status codes follow the servlet: unknown store 404 on the GETs (merchant-accounts and the account routes), 400 on the writes;
 //    unmet preconditions and bad input 422 REQUEST_REJECTED; 413 over 64 KiB.
-//  - The account browser (GET /account/...): 45 merchants (three pages of 20), 25 Adyen stores, 4 payment method
-//    settings. `q=limit` / `q=slow` answer the whole list marked truncated (LIMIT / TIME). StubMerchant01 is
-//    the store's own merchant: its details carry both hints. The merchant ids StubMerchantForbidden and
-//    StubMerchantMissing answer 502 PROVIDER_FORBIDDEN / PROVIDER_NOT_FOUND. A store without a key answers 422.
+//  - Account browser: `q=limit` / `q=slow` answer a truncated list; StubMerchant01 carries both hints;
+//    StubMerchantForbidden and StubMerchantMissing answer 502; a store without a key answers 422.
+//    StubMerchant02's payment method settings report a type that could not be loaded.
 //  - Writes need Content-Type: application/json, as on the real servlet (415 otherwise).
 
 import { createServer } from 'node:http';
@@ -57,7 +56,6 @@ function optionalStore(uid) {
   return typeof uid === 'string' && uid.trim() !== '' ? findStore(uid) : undefined;
 }
 
-/** The GET routes (setup merchant-accounts and the account browser) answer 404 UNKNOWN_STORE; the writes answer 400. */
 function requireStore(uid) {
   const store = typeof uid === 'string' ? findStore(uid) : undefined;
   if (!store) {
@@ -73,7 +71,7 @@ function syncBootstrap(store) {
   }
 }
 
-/** The store a read-only account route names: unknown 404, without a Management API key 422 (as the service does). */
+/** Unknown store: 404. Store without a Management API key: 422. */
 function accountStore(query) {
   const store = requireStore(query.get('store'));
   if (!store.hasManagementKey) {
@@ -82,7 +80,6 @@ function accountStore(query) {
   return store;
 }
 
-/** Adyen refusals the details routes can be made to answer, by merchant id. */
 function accountRefusal(merchantId) {
   if (merchantId === 'StubMerchantForbidden') {
     throw new ApiException(502, 'PROVIDER_FORBIDDEN', 'This store\'s Management API key may not read this merchant account. Give the key the matching role in Adyen.');
@@ -92,7 +89,6 @@ function accountRefusal(merchantId) {
   }
 }
 
-/** A Page<T> like the backend's: pageNumber is 1-based, pageSize at most 100, `next` while there is a further page. */
 function paged(all, query) {
   const number = Number(query.get('pageNumber') ?? 1);
   const size = Number(query.get('pageSize') ?? 20);
@@ -145,8 +141,9 @@ const routes = [
     accountRefusal(params.merchantId);
     const storeId = query.get('storeId');
     const businessLineId = query.get('businessLineId');
-    return [200, paged(accountSettings.filter((s) =>
-      (!storeId || s.storeIds.includes(storeId)) && (!businessLineId || s.businessLineId === businessLineId)), query)];
+    const found = accountSettings.filter((s) =>
+      (!storeId || s.storeIds.includes(storeId)) && (!businessLineId || s.businessLineId === businessLineId));
+    return [200, { page: paged(found, query), typesWithErrors: params.merchantId === 'StubMerchant02' ? ['klarna'] : [] }];
   }],
   ['GET', '/account/merchants/:merchantId/payment-method-settings/:paymentMethodId', ({ query, params }) => {
     accountStore(query);
@@ -218,7 +215,7 @@ const routes = [
   }],
 ];
 
-/** The `:name` segments of a route path as decoded values, or null when the method or the path does not fit. */
+/** The decoded `:name` segments of a route path, or null when it does not match. */
 function matchPath([method, pattern], requestMethod, path) {
   if (method !== requestMethod) {
     return null;

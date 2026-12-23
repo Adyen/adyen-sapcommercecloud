@@ -21,6 +21,7 @@ import com.adyen.cockpit.account.dto.AdyenStore;
 import com.adyen.cockpit.account.dto.Merchant;
 import com.adyen.cockpit.account.dto.MerchantPage;
 import com.adyen.cockpit.account.dto.PaymentMethodSetting;
+import com.adyen.cockpit.account.dto.PaymentMethodSettingsPage;
 import com.adyen.cockpit.api.CockpitApiException;
 import com.adyen.cockpit.api.CockpitJson;
 import com.adyen.cockpit.api.ErrorCode;
@@ -32,10 +33,6 @@ import com.adyen.cockpit.setup.ManagementApiClient.Failure;
 import de.hybris.bootstrap.annotations.UnitTest;
 import de.hybris.platform.store.BaseStoreModel;
 
-/**
- * {@link DefaultAccountService} against a fake Management API client: which store's key and endpoint a call
- * uses, how Adyen's refusals and paging are translated, the whole-set merchant search and its cap.
- */
 @UnitTest
 public class DefaultAccountServiceTest
 {
@@ -259,12 +256,12 @@ public class DefaultAccountServiceTest
 	{
 		final List<Map<String, Object>> all = merchants(150);
 		all.get(140).put("status", "Closed");
-		all.get(141).put("status", "Suspended");
+		all.get(141).put("status", "InactiveWithModifications");
 		serve(call -> FakeManagementApiClient.listing(call, all));
 		final BaseStoreModel store = store("us", "k", Boolean.TRUE);
 
 		final Page<Merchant> closed = service.merchants(store, FIRST, null, List.of("cLOSED")).page();
-		final Page<Merchant> either = service.merchants(store, FIRST, null, List.of("closed", "SUSPENDED")).page();
+		final Page<Merchant> either = service.merchants(store, FIRST, null, List.of("closed", "INACTIVEWITHMODIFICATIONS")).page();
 
 		assertEquals(List.of("StubMerchant0141"), closed.items().stream().map(Merchant::id).toList());
 		assertEquals("Closed", closed.items().get(0).status());
@@ -322,6 +319,76 @@ public class DefaultAccountServiceTest
 
 		assertEquals(ErrorCode.PROVIDER_FORBIDDEN,
 				refusal(() -> service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of())).code());
+	}
+
+	@Test
+	public void aTemporaryFailureOnALaterPageKeepsTheMatchesFoundSoFar()
+	{
+		for (final ErrorCode code : new ErrorCode[] { ErrorCode.PROVIDER_TIMEOUT, ErrorCode.PROVIDER_UNREACHABLE,
+				ErrorCode.PROVIDER_RATE_LIMITED })
+		{
+			serve(call -> "2".equals(call.query("pageNumber")) ? FakeManagementApiClient.refused(Failure.UNREACHABLE, 0, code)
+					: FakeManagementApiClient.listing(call, merchants(250)));
+			client.setMaxAttempts(1);
+
+			final MerchantPage result = service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of());
+
+			assertTrue(code.name(), result.truncated());
+			assertEquals(code.name(), MerchantPage.TIME, result.truncatedReason());
+			assertEquals(code.name(), Long.valueOf(100), result.page().totalItems());
+		}
+	}
+
+	@Test
+	public void aTemporaryFailureOnTheFirstPageIsAnError()
+	{
+		serve(call -> FakeManagementApiClient.refused(Failure.UNREACHABLE, 0, ErrorCode.PROVIDER_TIMEOUT));
+		client.setMaxAttempts(1);
+
+		assertEquals(ErrorCode.PROVIDER_TIMEOUT,
+				refusal(() -> service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of())).code());
+	}
+
+	@Test
+	public void aScanCallIsNotRetriedPastTheRemainingScanBudget()
+	{
+		final AtomicLong now = new AtomicLong();
+		serve(call ->
+		{
+			if ("2".equals(call.query("pageNumber")))
+			{
+				return FakeManagementApiClient.refused(Failure.REJECTED, 500, ErrorCode.PROVIDER_UNREACHABLE);
+			}
+			now.addAndGet(AccountService.SCAN_BUDGET_MS - 1_000);
+			return FakeManagementApiClient.listing(call, merchants(250));
+		});
+		client.setClock(now::get);
+		client.setSleeper(millis -> now.addAndGet(millis));
+		service.setClock(now::get);
+
+		final MerchantPage result = service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of());
+
+		assertEquals("page 2 is tried once", 2, client.calls().size());
+		assertEquals(MerchantPage.TIME, result.truncatedReason());
+	}
+
+	@Test
+	public void aCallWithItsOwnDeadlineStartsNoRetryPastItAndNeverGetsMoreThanTheClientAllows()
+	{
+		serve(call -> FakeManagementApiClient.refused(Failure.REJECTED, 500, ErrorCode.PROVIDER_UNREACHABLE));
+		final AtomicLong now = new AtomicLong();
+		client.setClock(now::get);
+		client.setSleeper(millis -> now.addAndGet(millis));
+		final BaseStoreModel store = store("us", "k", Boolean.TRUE);
+
+		client.get(store, "/merchants", 1_000);
+		assertEquals(1, client.calls().size());
+		client.get(store, "/merchants");
+		assertEquals("the client's own deadline is unchanged", 4, client.calls().size());
+
+		client.setOverallDeadlineMs(1_000);
+		client.get(store, "/merchants", 60_000);
+		assertEquals(5, client.calls().size());
 	}
 
 	@Test
@@ -434,15 +501,29 @@ public class DefaultAccountServiceTest
 	{
 		serve(call -> FakeManagementApiClient.listing(call, List.of(setting())));
 
-		final Page<PaymentMethodSetting> page = service.paymentMethodSettings(store("us", "k", Boolean.TRUE), "StubMerchantA",
+		final PaymentMethodSettingsPage page = service.paymentMethodSettings(store("us", "k", Boolean.TRUE), "StubMerchantA",
 				FIRST, " ST0001 ", "BL0001");
 
-		assertEquals(List.of("ST1", "ST2"), page.items().get(0).storeIds());
-		assertNull("a list leaves the raw JSON out", page.items().get(0).raw());
+		assertEquals(List.of("ST1", "ST2"), page.page().items().get(0).storeIds());
+		assertNull("a list leaves the raw JSON out", page.page().items().get(0).raw());
+		assertEquals("Adyen sent no typesWithErrors", List.of(), page.typesWithErrors());
 		final Call call = client.calls().get(0);
 		assertEquals("/v3/merchants/StubMerchantA/paymentMethodSettings", call.path());
 		assertEquals("ST0001", call.query("storeId"));
 		assertEquals("BL0001", call.query("businessLineId"));
+	}
+
+	@Test
+	public void theTypesAdyenCouldNotLoadAreReturned()
+	{
+		serve(call -> FakeManagementApiClient.ok(Map.of("data", List.of(setting()), "typesWithErrors",
+				List.of("klarna", "swish"))));
+
+		final PaymentMethodSettingsPage result = service.paymentMethodSettings(store("us", "k", Boolean.TRUE),
+				"StubMerchantA", FIRST, null, null);
+
+		assertEquals(List.of("klarna", "swish"), result.typesWithErrors());
+		assertEquals(1, result.page().items().size());
 	}
 
 	@Test

@@ -16,12 +16,7 @@ import com.adyen.cockpit.api.provider.Provider;
 import com.adyen.cockpit.api.provider.ProviderError;
 import com.adyen.cockpit.setup.ManagementApiClient;
 
-/**
- * A Management API client that answers from a function instead of the network, and records every request with
- * the key it carried. The store-bound calls still run, so the key check, the endpoint choice and the
- * test or live environment are the real ones. The stub server cannot page (it ignores the query string), so the
- * multi-page cases run here.
- */
+/** Answers from a function and records each request with its key; the stub server cannot page. */
 final class FakeManagementApiClient extends ManagementApiClient
 {
 	record Call(String url, String key)
@@ -71,7 +66,6 @@ final class FakeManagementApiClient extends ManagementApiClient
 		return new Response(Map.of(), failure, status, new ProviderError(code, Provider.ADYEN, status, null));
 	}
 
-	/** Adyen's paging envelope for the requested page of {@code all}: {@code data}, {@code itemsTotal}, {@code _links.next}. */
 	static Response listing(final Call call, final List<Map<String, Object>> all)
 	{
 		final int size = Integer.parseInt(call.query("pageSize"));

@@ -120,8 +120,8 @@ are not captured: log4j2's console appender keeps its original stream, so that c
 `merchant-details.json`, `stores.json`, `payment-method-settings.json` and `payment-method-setting-details.json`
 (the account browser) are **synthetic**: written by hand from the Management API v3 schema, with
 placeholder identifiers. They are to be replaced by recordings from a live test account (steps above) once
-that access exists; the contract tests in `AccountStubContractTest` read field names only, so a recording
-needs no test change unless the schema differs. The stub does not match the query string, so a listing is
+that access exists. The contract tests in `AccountStubContractTest` also assert the fixtures' values (ids,
+names, counts, flags), so a recording needs the expected values updated with it. The stub does not match the query string, so a listing is
 always one page; the multi-page cases (paging, whole-set search, the 11th store across pages) run on a fake
 `ManagementApiClient` in `DefaultAccountServiceTest`.
 

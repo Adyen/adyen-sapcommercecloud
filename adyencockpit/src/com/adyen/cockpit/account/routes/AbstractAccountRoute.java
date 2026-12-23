@@ -17,14 +17,9 @@ import com.adyen.cockpit.api.page.ListQuery;
 import de.hybris.platform.store.BaseStoreModel;
 import de.hybris.platform.store.services.BaseStoreService;
 
-/**
- * Shared by the routes of the Adyen account browser. They only read, so none is a write or dangerous route and
- * none has an audit action. Every call is made for the base store the request names with {@code store}; the
- * declaration is fixed in the constructor so a route can be inspected without its dependencies.
- */
+/** Base of the read-only account routes; the {@code store} parameter names the base store. */
 public abstract class AbstractAccountRoute extends AbstractCockpitRoute
 {
-	/** The query parameter that names the base store, on every account route. */
 	protected static final String STORE = "store";
 
 	private AccountService accountService;
@@ -40,11 +35,6 @@ public abstract class AbstractAccountRoute extends AbstractCockpitRoute
 		return accountService;
 	}
 
-	/**
-	 * The store the request names.
-	 *
-	 * @throws CockpitApiException UNKNOWN_STORE when the parameter is blank or names no store
-	 */
 	protected BaseStoreModel store(final CockpitRequest request)
 	{
 		final String uid = StringUtils.trimToNull(request.param(STORE));
@@ -57,7 +47,7 @@ public abstract class AbstractAccountRoute extends AbstractCockpitRoute
 			}
 			catch (final RuntimeException e)
 			{
-				found = null;
+				// An unknown uid: refused below like a missing one.
 			}
 		}
 		if (found == null)
@@ -67,7 +57,6 @@ public abstract class AbstractAccountRoute extends AbstractCockpitRoute
 		return found;
 	}
 
-	/** Paging plus the given filter fields; {@code store} is always allowed and nothing is sortable. */
 	protected ListQuery listQuery(final CockpitRequest request, final String... filters)
 	{
 		final Set<String> fields = new LinkedHashSet<>(Set.of(STORE));
@@ -75,7 +64,6 @@ public abstract class AbstractAccountRoute extends AbstractCockpitRoute
 		return ListQuery.from(request, Set.of(), fields);
 	}
 
-	/** The first value of a filter, or null. */
 	protected String first(final ListQuery query, final String filter)
 	{
 		final List<String> values = query.filters().get(filter);

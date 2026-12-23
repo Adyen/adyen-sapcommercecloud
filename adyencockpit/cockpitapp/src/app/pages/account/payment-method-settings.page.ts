@@ -1,18 +1,17 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { BDataGrid, BDataGridColumn, BInputField, BPageHeader, BSkeleton } from '../../bento';
+import { BAlert, BDataGrid, BDataGridColumn, BInputField, BPageHeader, BSkeleton } from '../../bento';
 import { AccountApiService } from '../../core/account-api.service';
-import { PaymentMethodSetting } from '../../core/account.types';
+import { PaymentMethodSetting, PaymentMethodSettingsPage as SettingsAnswer } from '../../core/account.types';
 import { ListQuery } from '../../core/list-query';
 import { Page } from '../../core/page.types';
 import { AccountError } from './account-error.component';
-import { listOf, sameFilters, yesNo } from './account-format';
+import { listOf, sameFilters, withFilters, yesNo } from './account-format';
 import { loadOnChange } from './account-load';
 import { MerchantNav } from './merchant-nav.component';
-import { SEARCH_DEBOUNCE_MS } from './merchants.page';
 
 interface SettingRow {
   id: string;
@@ -25,32 +24,40 @@ interface SettingRow {
   storeIds: string;
 }
 
-/**
- * The payment method settings of a merchant account, read-only. The Adyen store and business line filters are
- * sent to Adyen, so they narrow the whole list, not just the page on screen.
- */
+/** The filters are sent to Adyen, so they narrow the whole list, not the page on screen. */
 @Component({
   selector: 'adyen-payment-method-settings-page',
-  imports: [FormsModule, AccountError, BDataGrid, BInputField, BPageHeader, BSkeleton, MerchantNav],
+  imports: [FormsModule, AccountError, BAlert, BDataGrid, BInputField, BPageHeader, BSkeleton, MerchantNav],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'b-page', style: 'display: block;' },
   styles: [`
     .filters { display: flex; align-items: flex-end; gap: var(--b-spacer-060); margin-bottom: var(--b-spacer-070); flex-wrap: wrap; }
     .filters b-input-field { min-width: 240px; }
+    b-alert { display: block; margin-bottom: var(--b-spacer-070); }
   `],
   template: `
     <b-page-header title="Payment method settings" [description]="'Payment methods of merchant account ' + merchantId() + '.'" />
-    <adyen-merchant-nav [store]="store()" [merchantId]="merchantId()" current="payment-methods" />
+    <adyen-merchant-nav [store]="store()" [merchantId]="merchantId()" />
 
     <div class="filters">
       <b-input-field label="Adyen store ID" placeholder="For example ST00000000000000" [ngModel]="storeText()"
-                     (ngModelChange)="typed('storeId', $event)" />
+                     (ngModelChange)="storeText.set($event)" (keydown.enter)="applyFilters()" (focusout)="applyFilters()"
+                     [error]="inputError('storeId')" />
       <b-input-field label="Business line ID" placeholder="For example BL00000000000000" [ngModel]="businessLineText()"
-                     (ngModelChange)="typed('businessLineId', $event)" />
+                     (ngModelChange)="businessLineText.set($event)" (keydown.enter)="applyFilters()" (focusout)="applyFilters()"
+                     [error]="inputError('businessLineId')" />
     </div>
 
+    @if (missingTypes().length > 0) {
+      <b-alert variant="warning" title="Some payment methods are missing">
+        Adyen could not load: {{ missingTypes().join(', ') }}. The list may be incomplete.
+      </b-alert>
+    }
+
     @if (loaded().error; as error) {
-      <adyen-account-error [error]="error" (retry)="reload()" />
+      @if (!inputError('storeId') && !inputError('businessLineId')) {
+        <adyen-account-error [error]="error" (retry)="reload()" />
+      }
     } @else if (loaded().data === null) {
       <b-skeleton variant="text" [lines]="6" label="Loading the payment method settings" />
     } @else {
@@ -78,7 +85,7 @@ export class PaymentMethodSettingsPage {
 
   protected readonly store = computed(() => this.params()?.get('store') ?? '');
   protected readonly merchantId = computed(() => this.params()?.get('merchantId') ?? '');
-  // Another store or merchant is another listing: page, filters and typed text start again.
+  // Another store or merchant starts again at page 1 with empty filters.
   private readonly listing = computed(() => `${this.store()}\u0000${this.merchantId()}`);
   protected readonly query = linkedSignal<string, ListQuery>({
     source: this.listing,
@@ -87,7 +94,6 @@ export class PaymentMethodSettingsPage {
   protected readonly storeText = linkedSignal<string, string>({ source: this.listing, computation: () => '' });
   protected readonly businessLineText = linkedSignal<string, string>({ source: this.listing, computation: () => '' });
   private readonly reloads = signal(0);
-  private timer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly loaded = loadOnChange(
     computed(() => ({ store: this.store(), id: this.merchantId(), query: this.query(), reloads: this.reloads() })),
@@ -102,44 +108,28 @@ export class PaymentMethodSettingsPage {
   );
 
   protected readonly page = computed<Page<SettingRow> | null>(() => {
-    const data = this.loaded().data;
-    return data ? { ...data, items: data.items.map(toRow) } : null;
+    const data: SettingsAnswer | null = this.loaded().data;
+    return data ? { ...data.page, items: data.page.items.map(toRow) } : null;
   });
+  protected readonly missingTypes = computed(() => this.loaded().data?.typesWithErrors ?? []);
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => this.cancelTimer());
-    effect(() => {
-      this.listing();
-      this.cancelTimer();
-    });
+  protected inputError(field: 'storeId' | 'businessLineId'): string | null {
+    const error = this.loaded().error;
+    return error?.field === field ? error.message : null;
   }
 
-  protected typed(field: 'storeId' | 'businessLineId', value: string): void {
-    (field === 'storeId' ? this.storeText : this.businessLineText).set(value ?? '');
-    this.cancelTimer();
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      const filters: Record<string, string[]> = {};
-      const storeId = this.storeText().trim();
-      const businessLineId = this.businessLineText().trim();
-      if (storeId) {
-        filters['storeId'] = [storeId];
-      }
-      if (businessLineId) {
-        filters['businessLineId'] = [businessLineId];
-      }
-      this.query.update((query) => (sameFilters(query.filters, filters) ? query : { pageNumber: 1, pageSize: query.pageSize, filters }));
-    }, SEARCH_DEBOUNCE_MS);
+  protected applyFilters(): void {
+    this.query.update((query) =>
+      withFilters(query, { storeId: this.storeText(), businessLineId: this.businessLineText() }),
+    );
   }
 
   protected changed(next: ListQuery): void {
     if (!sameFilters(this.query().filters, next.filters)) {
-      // A removed filter chip: the fields follow it and anything still being typed is dropped.
-      this.cancelTimer();
+      // A filter chip was removed: the fields follow it.
       this.storeText.set(next.filters?.['storeId']?.[0] ?? '');
       this.businessLineText.set(next.filters?.['businessLineId']?.[0] ?? '');
     }
-    // A page change leaves what is being typed alone; it is applied when the typing pauses.
     this.query.set(next);
   }
 
@@ -150,13 +140,6 @@ export class PaymentMethodSettingsPage {
   protected open(row: SettingRow): void {
     if (row.id) {
       void this.router.navigate(['/account', this.store(), 'merchants', this.merchantId(), 'payment-method-settings', row.id]);
-    }
-  }
-
-  private cancelTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
     }
   }
 }

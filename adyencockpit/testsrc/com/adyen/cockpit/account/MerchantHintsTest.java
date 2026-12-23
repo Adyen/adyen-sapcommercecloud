@@ -16,7 +16,6 @@ import com.adyen.cockpit.account.dto.MerchantHint;
 import de.hybris.bootstrap.annotations.UnitTest;
 import de.hybris.platform.store.BaseStoreModel;
 
-/** Each merchant hint shown and not shown, against the store attributes that decide it. */
 @UnitTest
 public class MerchantHintsTest
 {
@@ -131,6 +130,16 @@ public class MerchantHintsTest
 		assertEquals("a blank live prefix is no prefix", List.of(), codes(merchant("manual", " ", null), store(Boolean.FALSE, "bbb", Boolean.FALSE)));
 		assertEquals(List.of(), codes(new Merchant("M", null, null, "manual", null, null, null, null, null, null, null, null),
 				store(Boolean.FALSE, "bbb", Boolean.FALSE)));
+	}
+
+	@Test
+	public void aNullDataCenterIsSkipped()
+	{
+		final Merchant merchant = new Merchant("StubMerchantA", null, null, "manual", null,
+				java.util.Arrays.asList(null, new DataCenter("default", "aaa")), null, null, null, null, null, null);
+
+		assertEquals(List.of(MerchantHint.LIVE_PREFIX_MISMATCH),
+				codes(merchant, store(Boolean.FALSE, "bbb", Boolean.FALSE)));
 	}
 
 	@Test

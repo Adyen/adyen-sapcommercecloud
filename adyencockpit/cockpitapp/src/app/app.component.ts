@@ -10,7 +10,7 @@ interface NavItem {
   label: string;
   icon: string;
   path: string;
-  /** The entry is selected only on exactly this path; false also selects it on every page below it. Default true. */
+  /** False also selects the entry on every page below its path. Default true. */
   exact?: boolean;
 }
 

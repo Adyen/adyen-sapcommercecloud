@@ -2,18 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
-import { BAlert, BCard, BPageHeader, BSkeleton, BStructuredList, BTag } from '../../bento';
+import { BAlert, BCard, BPageHeader, BSkeleton, BStructuredList, BStructuredListItem, BTag } from '../../bento';
 import { AccountApiService } from '../../core/account-api.service';
-import { Merchant } from '../../core/account.types';
+import { CAPTURE_DELAY_MISMATCH, LIVE_PREFIX_MISMATCH, Merchant } from '../../core/account.types';
 import { AccountError } from './account-error.component';
 import { present } from './account-format';
 import { loadOnChange, statusColor } from './account-load';
 import { MerchantNav } from './merchant-nav.component';
 
-/**
- * One merchant account. A field Adyen did not send renders nothing, so there is no empty section. The hints
- * compare the merchant with the store's own settings and only appear for the store's own merchant account.
- */
 @Component({
   selector: 'adyen-merchant-details-page',
   imports: [AccountError, BAlert, BCard, BPageHeader, BSkeleton, BStructuredList, BTag, MerchantNav],
@@ -26,7 +22,7 @@ import { MerchantNav } from './merchant-nav.component';
         <b-tag [color]="color(status)">{{ status }}</b-tag>
       }
     </b-page-header>
-    <adyen-merchant-nav [store]="store()" [merchantId]="merchantId()" current="details" />
+    <adyen-merchant-nav [store]="store()" [merchantId]="merchantId()" />
 
     @if (loaded().error; as error) {
       <adyen-account-error [error]="error" (retry)="reload()" />
@@ -49,7 +45,7 @@ import { MerchantNav } from './merchant-nav.component';
 })
 export class MerchantDetailsPage {
   private readonly api = inject(AccountApiService);
-  private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: false });
+  private readonly params = toSignal(inject(ActivatedRoute).paramMap);
 
   protected readonly store = computed(() => this.params()?.get('store') ?? '');
   protected readonly merchantId = computed(() => this.params()?.get('merchantId') ?? '');
@@ -84,12 +80,13 @@ export class MerchantDetailsPage {
   });
 
   protected readonly dataCenters = computed(() =>
-    present(
-      (this.merchant()?.dataCenters ?? []).map((dc) =>
-        // A data center without a prefix still shows its name.
-        dc.livePrefix
-          ? { label: dc.name ? `${dc.name}: live prefix` : 'Live prefix', value: dc.livePrefix }
-          : { label: 'Data center', value: dc.name },
+    numberRepeats(
+      present(
+        (this.merchant()?.dataCenters ?? []).map((dc) =>
+          dc.livePrefix
+            ? { label: dc.name ? `${dc.name}: live prefix` : 'Live prefix', value: dc.livePrefix }
+            : { label: 'Data center', value: dc.name },
+        ),
       ),
     ),
   );
@@ -98,9 +95,9 @@ export class MerchantDetailsPage {
 
   protected hintTitle(code: string): string {
     switch (code) {
-      case 'CAPTURE_DELAY_MISMATCH':
+      case CAPTURE_DELAY_MISMATCH:
         return 'Capture delay does not match this store';
-      case 'LIVE_PREFIX_MISMATCH':
+      case LIVE_PREFIX_MISMATCH:
         return 'Live endpoint prefix does not match this store';
       default:
         return 'Check this store\'s Adyen settings';
@@ -110,4 +107,14 @@ export class MerchantDetailsPage {
   protected reload(): void {
     this.reloads.update((n) => n + 1);
   }
+}
+
+/** The list is keyed by label, so two alike get a number. */
+function numberRepeats(items: BStructuredListItem[]): BStructuredListItem[] {
+  return items.map((item, i) => {
+    if (items.filter((other) => other.label === item.label).length === 1) {
+      return item;
+    }
+    return { ...item, label: `${item.label} ${items.slice(0, i + 1).filter((other) => other.label === item.label).length}` };
+  });
 }

@@ -36,11 +36,6 @@ import de.hybris.bootstrap.annotations.UnitTest;
 import de.hybris.platform.store.BaseStoreModel;
 import de.hybris.platform.store.services.BaseStoreService;
 
-/**
- * The account browser routes through the servlet, on the Management v3 stub: the store a request names decides
- * the key, Adyen's 401, 403 and 404 reach the merchant as provider errors (never a 500), and a signed-in user
- * who is not an administrator can read every route.
- */
 @UnitTest
 public class AccountRoutesServletTest
 {

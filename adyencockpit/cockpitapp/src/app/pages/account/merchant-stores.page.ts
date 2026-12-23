@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, sig
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
-import { BDataGrid, BDataGridColumn, BPageHeader, BSkeleton } from '../../bento';
+import { BCell, BDataGrid, BDataGridColumn, BPageHeader, BSkeleton, BTag } from '../../bento';
 import { AccountApiService } from '../../core/account-api.service';
 import { AdyenStore } from '../../core/account.types';
 import { ListQuery } from '../../core/list-query';
 import { Page } from '../../core/page.types';
 import { AccountError } from './account-error.component';
-import { listOf } from './account-format';
-import { loadOnChange } from './account-load';
+import { listOf, pageSizesFor } from './account-format';
+import { loadOnChange, statusColor } from './account-load';
 import { MerchantNav } from './merchant-nav.component';
 
 interface StoreRow {
@@ -21,24 +21,27 @@ interface StoreRow {
   businessLineIds: string;
 }
 
-/** The Adyen stores of a merchant account, every page of them. */
 @Component({
   selector: 'adyen-merchant-stores-page',
-  imports: [AccountError, BDataGrid, BPageHeader, BSkeleton, MerchantNav],
+  imports: [AccountError, BCell, BDataGrid, BPageHeader, BSkeleton, BTag, MerchantNav],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'b-page', style: 'display: block;' },
   template: `
     <b-page-header title="Adyen stores" [description]="'Stores of merchant account ' + merchantId() + '.'" />
-    <adyen-merchant-nav [store]="store()" [merchantId]="merchantId()" current="stores" />
+    <adyen-merchant-nav [store]="store()" [merchantId]="merchantId()" />
 
     @if (loaded().error; as error) {
       <adyen-account-error [error]="error" (retry)="reload()" />
     } @else if (loaded().data === null) {
       <b-skeleton variant="text" [lines]="6" label="Loading the stores" />
     } @else {
-      <b-data-grid [columns]="columns" [page]="page()" [query]="query()" [loading]="loaded().loading" [pageSizes]="[10, 20, 50, 100]"
+      <b-data-grid [columns]="columns" [page]="page()" [query]="query()" [loading]="loaded().loading" [pageSizes]="pageSizes()"
                    caption="Adyen stores" emptyTitle="No stores" emptyDetails="This merchant account has no Adyen stores."
-                   (queryChange)="query.set($event)" />
+                   (queryChange)="query.set($event)">
+        <ng-template bCell="status" let-store>
+          @if (store.status) { <b-tag [color]="color(store.status)">{{ store.status }}</b-tag> }
+        </ng-template>
+      </b-data-grid>
     }
   `,
 })
@@ -57,7 +60,7 @@ export class MerchantStoresPage {
 
   protected readonly store = computed(() => this.params()?.get('store') ?? '');
   protected readonly merchantId = computed(() => this.params()?.get('merchantId') ?? '');
-  // Another store or merchant is another listing: it starts again at page 1.
+  // Another store or merchant starts again at page 1.
   protected readonly query = linkedSignal<string, ListQuery>({
     source: computed(() => `${this.store()}\u0000${this.merchantId()}`),
     computation: () => ({ pageNumber: 1, pageSize: 10 }),
@@ -74,6 +77,9 @@ export class MerchantStoresPage {
     const data = this.loaded().data;
     return data ? { ...data, items: data.items.map(toRow) } : null;
   });
+
+  protected readonly pageSizes = computed(() => pageSizesFor(this.page()?.totalItems));
+  protected color = statusColor;
 
   protected reload(): void {
     this.reloads.update((n) => n + 1);

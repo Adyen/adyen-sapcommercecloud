@@ -4,7 +4,6 @@ import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.page.ListQuery;
 
-/** The Adyen stores of a merchant account. */
 public class AccountStoresRoute extends AbstractAccountRoute
 {
 	public AccountStoresRoute()

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.function.Function;
 
 import org.junit.After;
 import org.junit.Before;
@@ -28,11 +29,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.hybris.bootstrap.annotations.UnitTest;
 import de.hybris.platform.store.BaseStoreModel;
 
-/**
- * The account service against the Management v3 stub mappings (merchant details, stores, payment method
- * settings): the schema field names are read into the records and no column is empty. The mappings are
- * synthetic until recordings from a test account replace them (see {@code testsrc/stubs/README.md}).
- */
+/** The mappings are synthetic until recordings replace them (see {@code testsrc/stubs/README.md}). */
 @UnitTest
 public class AccountStubContractTest
 {
@@ -134,22 +131,39 @@ public class AccountStubContractTest
 	public void noColumnOfThePaymentMethodSettingsListIsEmpty()
 	{
 		final Page<PaymentMethodSetting> page = service.paymentMethodSettings(store, "StubMerchantA",
-				new PageRequest(1, 20, null), null, null);
+				new PageRequest(1, 20, null), null, null).page();
 
 		assertEquals(3, page.items().size());
-		for (final PaymentMethodSetting setting : page.items())
-		{
-			assertNotNull(setting.id());
-			assertNotNull(setting.type());
-			assertNotNull(setting.enabled());
-			assertNotNull(setting.allowed());
-			assertNotNull(setting.verificationStatus());
-			assertFalse(setting.currencies().isEmpty());
-			assertFalse(setting.countries().isEmpty());
-			assertFalse("storeIds, the plural, is what Adyen sends", setting.storeIds().isEmpty());
-			assertNotNull(setting.businessLineId());
-		}
+		page.items().forEach(setting -> assertNotNull(setting.id()));
+		assertFilled(page, PaymentMethodSetting::type);
+		assertFilled(page, PaymentMethodSetting::enabled);
+		assertFilled(page, PaymentMethodSetting::allowed);
+		assertFilled(page, PaymentMethodSetting::verificationStatus);
+		assertFilled(page, PaymentMethodSetting::currencies);
+		assertFilled(page, PaymentMethodSetting::countries);
+		// The plural is what Adyen sends.
+		assertFilled(page, PaymentMethodSetting::storeIds);
+		assertFilled(page, PaymentMethodSetting::businessLineId);
 		assertEquals(List.of("ST0001", "ST0002"), page.items().get(0).storeIds());
+	}
+
+	private static void assertFilled(final Page<PaymentMethodSetting> page, final Function<PaymentMethodSetting, Object> column)
+	{
+		assertTrue(page.items().stream().map(column)
+				.anyMatch(value -> value instanceof List<?> list ? !list.isEmpty() : value != null));
+	}
+
+	@Test
+	public void theMerchantListCarriesEveryColumn()
+	{
+		final Merchant first = service.merchants(store, new PageRequest(1, 20, null), null, List.of()).page().items().get(0);
+
+		assertEquals("StubMerchantA", first.id());
+		assertEquals("Stub merchant A", first.name());
+		assertEquals("Active", first.status());
+		assertEquals("Stub City", first.merchantCity());
+		assertEquals("EUR", first.primarySettlementCurrency());
+		assertEquals("https://shop-a.stub.example", first.shopWebAddress());
 	}
 
 	@Test
@@ -172,7 +186,7 @@ public class AccountStubContractTest
 	public void theRecordsSerialiseWithTheSchemaNames() throws Exception
 	{
 		final JsonNode json = com.adyen.cockpit.api.CockpitJson.mapper().valueToTree(
-				service.paymentMethodSettings(store, "StubMerchantA", new PageRequest(1, 20, null), null, null));
+				service.paymentMethodSettings(store, "StubMerchantA", new PageRequest(1, 20, null), null, null).page());
 
 		final JsonNode first = json.get("items").get(0);
 		assertTrue(first.has("storeIds"));

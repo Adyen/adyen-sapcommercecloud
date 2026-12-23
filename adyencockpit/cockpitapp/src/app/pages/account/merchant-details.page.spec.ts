@@ -87,6 +87,24 @@ describe('MerchantDetailsPage', () => {
     expect(labels(root)).toContain('default: live prefix');
   });
 
+  it('numbers data center labels that would repeat', async () => {
+    backend.detailsDataCenters = [
+      { name: 'default', livePrefix: 'stub-prefix-a' },
+      { name: 'default', livePrefix: 'stub-prefix-b' },
+      { name: 'emea' },
+      { name: 'apac' },
+      { livePrefix: 'stub-prefix-c' },
+    ];
+    const { root } = await openPage(backend, URL, MerchantDetailsPage);
+
+    expect(labels(root).slice(-5)).toEqual([
+      'default: live prefix 1', 'default: live prefix 2', 'Data center 1', 'Data center 2', 'Live prefix',
+    ]);
+    for (const value of ['stub-prefix-a', 'stub-prefix-b', 'emea', 'apac', 'stub-prefix-c']) {
+      expect(root.textContent).toContain(value);
+    }
+  });
+
   it('drops the previous merchant at once when the address names another one, and shows the new one after', async () => {
     const opened = await openPage(backend, URL, MerchantDetailsPage);
     expect(opened.root.textContent).toContain('Stub merchant A');
