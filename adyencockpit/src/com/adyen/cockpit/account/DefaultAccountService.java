@@ -281,12 +281,12 @@ public class DefaultAccountService implements AccountService
 		if (response.failure() == Failure.MISCONFIGURED)
 		{
 			// PROVIDER_MISCONFIGURED would be an HTTP 500.
-			throw new CockpitApiException(ErrorCode.REQUEST_REJECTED, "The stored Adyen Management API key or endpoint of"
+			throw new CockpitApiException(ErrorCode.STORE_NOT_CONNECTED, "The stored Adyen Management API key or endpoint of"
 					+ " this store cannot be used. Check the store's Adyen settings.", "store", null);
 		}
 		if (response.failure() == Failure.NO_KEY)
 		{
-			throw new CockpitApiException(ErrorCode.REQUEST_REJECTED,
+			throw new CockpitApiException(ErrorCode.STORE_NOT_CONNECTED,
 					"This store has no Adyen Management API key. Connect the store first.", "store", null);
 		}
 		if (response.error() == null)
@@ -332,7 +332,15 @@ public class DefaultAccountService implements AccountService
 		final Object total = body.get("itemsTotal");
 		@SuppressWarnings("unchecked")
 		final Map<String, Object> linkMap = links instanceof Map<?, ?> ? (Map<String, Object>) links : null;
-		return pageTranslators.fromAdyen(items(body, type), page, linkMap, total instanceof Number n ? n : null);
+		final Page<T> result = pageTranslators.fromAdyen(items(body, type), page, linkMap,
+				total instanceof Number n ? n : null);
+		// Adyen sends the payment method settings without _links; only pagesTotal tells of a further page.
+		if (linkMap == null && body.get("pagesTotal") instanceof Number pages && pages.intValue() > page.pageNumber())
+		{
+			return new Page<>(result.items(), result.pageNumber(), result.pageSize(), result.totalItems(),
+					String.valueOf(page.pageNumber() + 1));
+		}
+		return result;
 	}
 
 	protected boolean hasNext(final Map<String, Object> body)

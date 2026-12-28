@@ -111,7 +111,7 @@ public class DefaultAccountServiceTest
 		{
 			final CockpitApiException e = refusal(() -> service.merchants(store("eu", missing, Boolean.TRUE), FIRST, null,
 					List.of()));
-			assertEquals(ErrorCode.REQUEST_REJECTED, e.code());
+			assertEquals(ErrorCode.STORE_NOT_CONNECTED, e.code());
 			assertEquals(422, e.code().status());
 			assertEquals("store", e.field());
 			assertEquals("This store has no Adyen Management API key. Connect the store first.", e.getMessage());
@@ -470,7 +470,7 @@ public class DefaultAccountServiceTest
 	// ---- an unusable stored key or endpoint
 
 	@Test
-	public void anUnusableStoredEndpointIsARejectedRequestNotAServerError()
+	public void anUnusableStoredEndpointIsAStoreNotConnectedNotAServerError()
 	{
 		serve(call -> new ManagementApiClient.Response(Map.of(), Failure.MISCONFIGURED, 0,
 				new com.adyen.cockpit.api.provider.ProviderError(ErrorCode.PROVIDER_MISCONFIGURED,
@@ -478,7 +478,7 @@ public class DefaultAccountServiceTest
 
 		final CockpitApiException e = refusal(() -> service.merchant(store("us", "k", Boolean.TRUE), "M1"));
 
-		assertEquals(ErrorCode.REQUEST_REJECTED, e.code());
+		assertEquals(ErrorCode.STORE_NOT_CONNECTED, e.code());
 		assertEquals("store", e.field());
 		assertTrue(e.getMessage(), e.getMessage().contains("cannot be used"));
 	}

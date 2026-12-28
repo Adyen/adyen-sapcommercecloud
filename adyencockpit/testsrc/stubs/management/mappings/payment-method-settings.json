@@ -10,102 +10,279 @@
       "Content-Type": "application/json"
     },
     "jsonBody": {
-      "itemsTotal": 3,
-      "pagesTotal": 1,
-      "_links": {
-        "first": {
-          "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings?pageNumber=1&pageSize=20"
-        },
-        "last": {
-          "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings?pageNumber=1&pageSize=20"
-        }
-      },
+      "itemsTotal": 22,
+      "pagesTotal": 2,
       "data": [
         {
+          "bcmc": {
+            "enableBcmcMobile": false
+          },
           "id": "PM000000000000000000000001",
-          "type": "visa",
+          "type": "bcmc",
+          "storeIds": [],
           "enabled": true,
-          "allowed": true,
-          "verificationStatus": "valid",
-          "currencies": [
-            "EUR",
-            "USD"
-          ],
           "countries": [
-            "NL",
-            "DE"
+            "ANY"
           ],
-          "storeIds": [
-            "ST0001",
-            "ST0002"
-          ],
-          "businessLineId": "BL0000000000000000000001",
-          "shopperInteraction": "Ecommerce",
-          "reference": "stub-pm-1",
-          "customRoutingFlags": [
-            "stub-flag"
-          ],
-          "_links": {
-            "self": {
-              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings/PM000000000000000000000001"
-            }
-          }
-        },
-        {
-          "id": "PM000000000000000000000002",
-          "type": "ideal",
-          "enabled": true,
-          "allowed": true,
-          "verificationStatus": "valid",
           "currencies": [
             "EUR"
           ],
-          "countries": [
-            "NL"
-          ],
-          "storeIds": [
-            "ST0001"
-          ],
-          "businessLineId": "BL0000000000000000000001",
-          "shopperInteraction": "Ecommerce",
-          "reference": "stub-pm-2",
-          "customRoutingFlags": [
-            "stub-flag"
-          ],
-          "_links": {
-            "self": {
-              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings/PM000000000000000000000002"
-            }
-          }
+          "customRoutingFlags": []
+        },
+        {
+          "googlePay": {},
+          "id": "PM000000000000000000000002",
+          "type": "googlepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
         },
         {
           "id": "PM000000000000000000000003",
-          "type": "paypal",
-          "enabled": false,
-          "allowed": true,
-          "verificationStatus": "pending",
-          "currencies": [
-            "EUR",
-            "GBP"
-          ],
+          "type": "mc_applepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": [],
+          "merchantCategoryCode": "stub-merchantCategoryCode-1",
+          "mid": "stub-mid-1"
+        },
+        {
+          "sepadirectdebit": {},
+          "id": "PM000000000000000000000004",
+          "type": "sepadirectdebit",
+          "storeIds": [],
+          "enabled": true,
           "countries": [
-            "NL",
-            "GB"
+            "ANY"
           ],
-          "storeIds": [
-            "ST0003"
+          "currencies": [
+            "EUR"
           ],
-          "businessLineId": "BL0000000000000000000001",
-          "shopperInteraction": "Ecommerce",
-          "reference": "stub-pm-3",
-          "customRoutingFlags": [
-            "stub-flag"
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000005",
+          "type": "diners",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": [],
+          "merchantCategoryCode": "stub-merchantCategoryCode-1",
+          "mid": "stub-mid-1"
+        },
+        {
+          "amex": {
+            "serviceLevel": "stub-serviceLevel-1"
+          },
+          "id": "PM000000000000000000000006",
+          "type": "amex",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "klarna": {},
+          "id": "PM000000000000000000000007",
+          "type": "klarna_paynow",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "CHF",
+            "EUR",
+            "SEK"
           ],
-          "_links": {
-            "self": {
-              "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings/PM000000000000000000000003"
-            }
-          }
+          "customRoutingFlags": []
+        },
+        {
+          "klarna": {},
+          "id": "PM000000000000000000000008",
+          "type": "klarna",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "CHF",
+            "EUR",
+            "PLN",
+            "GBP",
+            "DKK",
+            "SEK",
+            "NOK"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "amex": {
+            "serviceLevel": "stub-serviceLevel-1"
+          },
+          "id": "PM000000000000000000000009",
+          "type": "amex_applepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000010",
+          "type": "econtext_stores",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000011",
+          "type": "econtext_online",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "klarna": {},
+          "id": "PM000000000000000000000012",
+          "type": "klarna_b2b",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "RON",
+            "CHF",
+            "EUR",
+            "PLN",
+            "GBP",
+            "DKK",
+            "CZK",
+            "SEK",
+            "NOK"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "paypal": {},
+          "id": "PM000000000000000000000013",
+          "type": "paypal",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "CHF",
+            "MXN",
+            "VND",
+            "THB",
+            "AUD",
+            "ILS",
+            "JPY",
+            "PLN",
+            "GBP",
+            "HUF",
+            "PHP",
+            "RUB",
+            "TWD",
+            "HKD",
+            "EUR",
+            "DKK",
+            "USD",
+            "MYR",
+            "CAD",
+            "BGN",
+            "NOK",
+            "EGP",
+            "RON",
+            "SGD",
+            "CZK",
+            "SEK",
+            "NZD",
+            "BRL"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000014",
+          "type": "econtext_atm",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "applePay": {
+            "domains": [
+              "stub-domains-1",
+              "stub-domains-2",
+              "stub-domains-3"
+            ]
+          },
+          "id": "PM000000000000000000000015",
+          "type": "applepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000016",
+          "type": "econtext_seven_eleven",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "discover": {},
+          "id": "PM000000000000000000000017",
+          "type": "discover",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000018",
+          "type": "ach",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "USD"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "discover": {},
+          "id": "PM000000000000000000000019",
+          "type": "discover_applepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000020",
+          "type": "mc",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": [],
+          "merchantCategoryCode": "stub-merchantCategoryCode-1",
+          "mid": "stub-mid-1"
         }
       ]
     }

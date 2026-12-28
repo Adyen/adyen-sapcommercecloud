@@ -84,6 +84,7 @@ public class AccountRoutesServletTest
 		when(store.getAdyenManagementApiKey()).thenReturn(key);
 		when(store.getAdyenTestMode()).thenReturn(Boolean.TRUE);
 		when(store.getAdyenMerchantAccount()).thenReturn("StubMerchantA");
+		when(store.getAdyenImmediateCapture()).thenReturn(Boolean.TRUE);
 		when(stores.getBaseStoreForUid(uid)).thenReturn(store);
 	}
 
@@ -160,7 +161,7 @@ public class AccountRoutesServletTest
 			final MockHttpServletResponse response = request(route.replace("store=us", "store=bare"));
 
 			assertEquals(route, 422, response.getStatus());
-			assertEquals("REQUEST_REJECTED", json(response).get("code").asText());
+			assertEquals("STORE_NOT_CONNECTED", json(response).get("code").asText());
 			assertEquals("store", json(response).get("field").asText());
 		}
 		assertTrue("no request, so no other store's data", stub.requests().isEmpty());
@@ -227,7 +228,7 @@ public class AccountRoutesServletTest
 			final MockHttpServletResponse response = request(route);
 
 			assertEquals(route, 422, response.getStatus());
-			assertEquals("REQUEST_REJECTED", json(response).get("code").asText());
+			assertEquals("STORE_NOT_CONNECTED", json(response).get("code").asText());
 			assertEquals("store", json(response).get("field").asText());
 		}
 	}
@@ -269,7 +270,8 @@ public class AccountRoutesServletTest
 	{
 		final JsonNode body = json(request("/account/merchants/StubMerchantA/payment-method-settings?store=us"));
 
-		assertEquals(3, body.get("page").get("items").size());
+		assertEquals(20, body.get("page").get("items").size());
+		assertEquals("2", body.get("page").get("next").asText());
 		assertTrue(body.get("typesWithErrors").isArray());
 	}
 
@@ -279,9 +281,9 @@ public class AccountRoutesServletTest
 		final JsonNode body = json(request("/account/merchants/StubMerchantA?store=us"));
 
 		assertEquals("StubCompany", body.get("merchant").get("companyId").asText());
-		assertEquals("immediate", body.get("merchant").get("captureDelay").asText());
+		assertEquals("manual", body.get("merchant").get("captureDelay").asText());
 		assertTrue(body.get("hints").isArray());
-		assertEquals("store with no prefix and immediate capture unset: the capture hint only", 1, body.get("hints").size());
+		assertEquals("the store captures immediately, Adyen does not: the capture hint only", 1, body.get("hints").size());
 		assertEquals("CAPTURE_DELAY_MISMATCH", body.get("hints").get(0).get("code").asText());
 	}
 }

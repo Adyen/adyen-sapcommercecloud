@@ -391,6 +391,7 @@ public class AdyenCockpitApiServletTest
 		expected.put(ErrorCode.PAYLOAD_TOO_LARGE, 413);
 		expected.put(ErrorCode.UNTRUSTED_WRITE, 415);
 		expected.put(ErrorCode.REQUEST_REJECTED, 422);
+		expected.put(ErrorCode.STORE_NOT_CONNECTED, 422);
 		expected.put(ErrorCode.INTERNAL_ERROR, 500);
 		expected.put(ErrorCode.PROVIDER_UNAUTHORISED, 502);
 		expected.put(ErrorCode.PROVIDER_FORBIDDEN, 502);

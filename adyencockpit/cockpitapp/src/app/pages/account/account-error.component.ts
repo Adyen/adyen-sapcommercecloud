@@ -9,7 +9,14 @@ import { SESSION_ENDED_CODE } from '../../core/api-error-handling';
 import { CockpitApiService } from '../../core/cockpit-api.service';
 
 /** Asking again gives the same answer. */
-const NOT_RETRYABLE = ['REQUEST_REJECTED', 'UNKNOWN_STORE', 'INVALID_REQUEST', 'PERMISSION_DENIED', SESSION_ENDED_CODE];
+const NOT_RETRYABLE = [
+  'STORE_NOT_CONNECTED',
+  'REQUEST_REJECTED',
+  'UNKNOWN_STORE',
+  'INVALID_REQUEST',
+  'PERMISSION_DENIED',
+  SESSION_ENDED_CODE,
+];
 
 @Component({
   selector: 'adyen-account-error',
@@ -44,11 +51,11 @@ export class AccountError {
   protected readonly canRetry = computed(() => this.retryable() && !NOT_RETRYABLE.includes(this.error().code));
 
   private readonly api = inject(CockpitApiService);
-  /** True only for an administrator looking at a rejected request. */
+  /** True only for an administrator looking at a store that is not connected. */
   protected readonly admin = toSignal(
     toObservable(this.error).pipe(
       switchMap((error) =>
-        error.code === 'REQUEST_REJECTED'
+        error.code === 'STORE_NOT_CONNECTED'
           ? this.api.bootstrap$.pipe(
               map((bootstrap) => bootstrap.admin),
               catchError(() => of(false)),

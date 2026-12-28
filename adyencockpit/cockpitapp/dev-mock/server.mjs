@@ -12,7 +12,7 @@
 //  - Status codes follow the servlet: unknown store 404 on the GETs (merchant-accounts and the account routes), 400 on the writes;
 //    unmet preconditions and bad input 422 REQUEST_REJECTED; 413 over 64 KiB.
 //  - Account browser: `q=limit` / `q=slow` answer a truncated list; StubMerchant01 carries both hints;
-//    StubMerchantForbidden and StubMerchantMissing answer 502; a store without a key answers 422.
+//    StubMerchantForbidden and StubMerchantMissing answer 502; a store without a key answers 422 STORE_NOT_CONNECTED.
 //    StubMerchant02's payment method settings report a type that could not be loaded.
 //  - Writes need Content-Type: application/json, as on the real servlet (415 otherwise).
 
@@ -75,7 +75,7 @@ function syncBootstrap(store) {
 function accountStore(query) {
   const store = requireStore(query.get('store'));
   if (!store.hasManagementKey) {
-    throw new ApiException(422, 'REQUEST_REJECTED', 'This store has no Adyen Management API key. Connect the store first.', 'store');
+    throw new ApiException(422, 'STORE_NOT_CONNECTED', 'This store has no Adyen Management API key. Connect the store first.', 'store');
   }
   return store;
 }

@@ -21,21 +21,29 @@ describe('AccountError', () => {
   }
 
   it('offers no retry for an error a repeat cannot change', async () => {
-    for (const code of ['REQUEST_REJECTED', 'UNKNOWN_STORE', 'INVALID_REQUEST', 'PERMISSION_DENIED', 'SESSION_ENDED']) {
+    for (const code of [
+      'STORE_NOT_CONNECTED',
+      'REQUEST_REJECTED',
+      'UNKNOWN_STORE',
+      'INVALID_REQUEST',
+      'PERMISSION_DENIED',
+      'SESSION_ENDED',
+    ]) {
       expect((await render(code)).querySelector('button'), code).toBeNull();
     }
     expect((await render('PROVIDER_TIMEOUT')).querySelector('button')?.textContent?.trim()).toBe('Try again');
   });
 
-  it('sends an administrator to connect the store when the request was rejected', async () => {
-    const link = (await render('REQUEST_REJECTED', true)).querySelector('a');
+  it('sends an administrator to connect the store when the store is not connected', async () => {
+    const link = (await render('STORE_NOT_CONNECTED', true)).querySelector('a');
 
     expect(link?.getAttribute('href')).toBe('/setup');
     expect(link?.textContent?.trim()).toBe('Connect Adyen');
   });
 
   it('offers no such link to anyone else, or for another error', async () => {
-    expect((await render('REQUEST_REJECTED')).querySelector('a')).toBeNull();
+    expect((await render('STORE_NOT_CONNECTED')).querySelector('a')).toBeNull();
+    expect((await render('REQUEST_REJECTED', true)).querySelector('a')).toBeNull();
     expect((await render('PROVIDER_TIMEOUT', true)).querySelector('a')).toBeNull();
   });
 });

@@ -10,39 +10,20 @@
       "Content-Type": "application/json"
     },
     "jsonBody": {
-      "id": "PM000000000000000000000001",
-      "type": "visa",
-      "enabled": true,
-      "allowed": true,
-      "verificationStatus": "valid",
-      "currencies": [
-        "EUR",
-        "USD"
-      ],
-      "countries": [
-        "NL",
-        "DE"
-      ],
-      "storeIds": [
-        "ST0001",
-        "ST0002"
-      ],
-      "businessLineId": "BL0000000000000000000001",
-      "shopperInteraction": "Ecommerce",
-      "reference": "stub-pm-1",
-      "customRoutingFlags": [
-        "stub-flag"
-      ],
-      "_links": {
-        "self": {
-          "href": "https://management-test.adyen.com/v3/merchants/StubMerchantA/paymentMethodSettings/PM000000000000000000000001"
-        }
+      "bcmc": {
+        "enableBcmcMobile": false
       },
-      "visa": {
-        "transactionDescription": {
-          "type": "dynamic"
-        }
-      }
+      "id": "PM000000000000000000000001",
+      "type": "bcmc",
+      "storeIds": [],
+      "enabled": true,
+      "countries": [
+        "ANY"
+      ],
+      "currencies": [
+        "EUR"
+      ],
+      "customRoutingFlags": []
     }
   }
 }

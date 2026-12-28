@@ -66,6 +66,8 @@ Each provider answers the same profiles:
 | `429`     | Too many requests with `Retry-After: 2`.                                               |
 | `500`     | Server error (used to prove GET retries and that writes are not retried).              |
 | `599`     | A status Spring does not know (management stub only): the code must be kept and, on a GET, retried like a 5xx. |
+| `empty`   | No stores (management stub only).                                                      |
+| `all-columns` | Payment method settings with every column filled (management stub only).           |
 | `timeout` | A normal 200 held back by `fixedDelayMilliseconds: 1500`; the test sets a shorter read timeout (300 ms; other calls use 1 s). |
 
 The profile in force is the request's own `X-Stub-Profile` header when it sends one, otherwise the server's
@@ -115,15 +117,25 @@ are not captured: log4j2's console appender keeps its original stream, so that c
 6. Add or extend a contract test (`ManagementApiStubContractTest`, `ProviderStubContractTest`) so the new
    mapping is exercised; run `ant build` and `tools/run-unit-tests.sh adyencockpit`.
 
-## Synthetic mappings awaiting a recording
+## Recorded and synthetic mappings of the account browser
 
-`merchant-details.json`, `stores.json`, `payment-method-settings.json` and `payment-method-setting-details.json`
-(the account browser) are **synthetic**: written by hand from the Management API v3 schema, with
-placeholder identifiers. They are to be replaced by recordings from a live test account (steps above) once
-that access exists. The contract tests in `AccountStubContractTest` also assert the fixtures' values (ids,
-names, counts, flags), so a recording needs the expected values updated with it. The stub does not match the query string, so a listing is
-always one page; the multi-page cases (paging, whole-set search, the 11th store across pages) run on a fake
-`ManagementApiClient` in `DefaultAccountServiceTest`.
+Recorded from a live test account on 2026-12-28, with identifiers, names and free text replaced:
+
+- `merchant-details.json`, `payment-method-settings.json` (the first page of 20 out of 22) and
+  `payment-method-setting-details.json`.
+- `stores-empty.json` (profile `empty`): the account has no stores.
+
+**Synthetic**, written by hand from the Management API v3 schema, because the recorded account has no such data:
+
+- `stores.json`: 12 stores.
+- `payment-method-settings-all-columns.json` (profile `all-columns`): the recording has no `allowed`,
+  `verificationStatus` or `businessLineId`, and its `storeIds` are empty.
+
+The recording shows that Adyen sends the payment method settings without `_links`, so the next page follows from
+`pagesTotal`. `AccountStubContractTest` asserts the values of these files, so a new recording needs the expected
+values updated with it. The stub does not match the query string, so every page number gets the same rows; the
+multi-page cases (paging, whole-set search, the 11th store across pages) run on a fake `ManagementApiClient` in
+`DefaultAccountServiceTest`.
 
 ## Loopback only
 

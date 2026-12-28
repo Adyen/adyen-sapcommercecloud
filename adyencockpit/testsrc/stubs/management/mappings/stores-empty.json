@@ -1,0 +1,34 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/v3/merchants/[^/]+/stores",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "empty"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "_links": {
+        "first": {
+          "href": "https://management-test.adyen.com/v3/stores?pageNumber=1&pageSize=20"
+        },
+        "last": {
+          "href": "https://management-test.adyen.com/v3/stores?pageNumber=0&pageSize=20"
+        },
+        "self": {
+          "href": "https://management-test.adyen.com/v3/stores?pageNumber=1&pageSize=20"
+        }
+      },
+      "itemsTotal": 0,
+      "pagesTotal": 0,
+      "data": []
+    }
+  }
+}

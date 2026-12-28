@@ -3,6 +3,7 @@ package com.adyen.cockpit.account;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -29,7 +30,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.hybris.bootstrap.annotations.UnitTest;
 import de.hybris.platform.store.BaseStoreModel;
 
-/** The mappings are synthetic until recordings replace them (see {@code testsrc/stubs/README.md}). */
+/** Which mappings are recorded and which are synthetic: {@code testsrc/stubs/README.md}. */
 @UnitTest
 public class AccountStubContractTest
 {
@@ -58,7 +59,7 @@ public class AccountStubContractTest
 		when(store.getAdyenManagementApiKey()).thenReturn("stub-key-for-contract-tests");
 		when(store.getAdyenMerchantAccount()).thenReturn("stubmerchanta");
 		when(store.getAdyenTestMode()).thenReturn(Boolean.FALSE);
-		when(store.getAdyenImmediateCapture()).thenReturn(Boolean.TRUE);
+		when(store.getAdyenImmediateCapture()).thenReturn(Boolean.FALSE);
 		when(store.getAdyenAPIEndpointPrefix()).thenReturn("stub1a2b3c4d5e-StubCompany");
 	}
 
@@ -71,38 +72,37 @@ public class AccountStubContractTest
 	}
 
 	@Test
-	public void merchantDetailsCarryEverySchemaField()
+	public void merchantDetailsCarryTheRecordedFields()
 	{
 		final MerchantDetails details = service.merchant(store, "StubMerchantA");
 
 		final Merchant merchant = details.merchant();
 		assertEquals("StubMerchantA", merchant.id());
-		assertEquals("Stub merchant A", merchant.name());
+		assertEquals("stub-name-1", merchant.name());
 		assertEquals("StubCompany", merchant.companyId());
-		assertEquals("immediate", merchant.captureDelay());
+		assertEquals("manual", merchant.captureDelay());
 		assertEquals("Ecommerce", merchant.defaultShopperInteraction());
-		assertEquals("Stub City", merchant.merchantCity());
+		assertEquals("stub-merchantCity-1", merchant.merchantCity());
 		assertEquals("EUR", merchant.primarySettlementCurrency());
-		assertEquals("stubPlan", merchant.pricingPlan());
-		assertEquals("stub-reference-a", merchant.reference());
-		assertEquals("https://shop.stub.example", merchant.shopWebAddress());
+		assertNull("Adyen left it out", merchant.pricingPlan());
+		assertEquals("stub-reference-1", merchant.reference());
+		assertEquals("https://shop1.stub.example", merchant.shopWebAddress());
 		assertEquals("Active", merchant.status());
 		assertEquals("default", merchant.dataCenters().get(0).name());
-		assertEquals("stub1a2b3c4d5e-StubCompany", merchant.dataCenters().get(0).livePrefix());
+		assertEquals("a test account has no live prefix", "", merchant.dataCenters().get(0).livePrefix());
 		assertEquals("the fixture agrees with the store, so no hint", List.of(), details.hints());
 		assertEquals("/v3/merchants/StubMerchantA", stub.requests().get(0).path());
 		assertEquals("stub-key-for-contract-tests", stub.requests().get(0).headers().get("x-api-key"));
 	}
 
 	@Test
-	public void merchantDetailsRaiseTheHintsAgainstTheStore()
+	public void merchantDetailsRaiseTheCaptureHintAgainstTheStore()
 	{
-		when(store.getAdyenImmediateCapture()).thenReturn(Boolean.FALSE);
-		when(store.getAdyenAPIEndpointPrefix()).thenReturn("another-prefix");
+		when(store.getAdyenImmediateCapture()).thenReturn(Boolean.TRUE);
 
 		final MerchantDetails details = service.merchant(store, "StubMerchantA");
 
-		assertEquals(List.of(MerchantHint.CAPTURE_DELAY_MISMATCH, MerchantHint.LIVE_PREFIX_MISMATCH),
+		assertEquals(List.of(MerchantHint.CAPTURE_DELAY_MISMATCH),
 				details.hints().stream().map(MerchantHint::code).toList());
 	}
 
@@ -128,8 +128,38 @@ public class AccountStubContractTest
 	}
 
 	@Test
+	public void aMerchantWithoutStoresIsAnEmptyPage()
+	{
+		stub.profile("empty");
+
+		final Page<AdyenStore> page = service.stores(store, "StubMerchantA", new PageRequest(1, 20, null));
+
+		assertEquals(List.of(), page.items());
+		assertEquals(Long.valueOf(0), page.totalItems());
+		assertNull(page.next());
+	}
+
+	@Test
+	public void theRecordedPaymentMethodSettingsHaveASecondPageAlthoughAdyenSendsNoLinks()
+	{
+		final Page<PaymentMethodSetting> first = service.paymentMethodSettings(store, "StubMerchantA",
+				new PageRequest(1, 20, null), null, null).page();
+		final Page<PaymentMethodSetting> last = service.paymentMethodSettings(store, "StubMerchantA",
+				new PageRequest(2, 20, null), null, null).page();
+
+		assertEquals(20, first.items().size());
+		assertEquals(Long.valueOf(22), first.totalItems());
+		assertEquals("2", first.next());
+		assertNull(last.next());
+		assertEquals("bcmc", first.items().get(0).type());
+		assertEquals(List.of("ANY"), first.items().get(0).countries());
+		assertEquals(List.of("EUR"), first.items().get(0).currencies());
+	}
+
+	@Test
 	public void noColumnOfThePaymentMethodSettingsListIsEmpty()
 	{
+		stub.profile("all-columns");
 		final Page<PaymentMethodSetting> page = service.paymentMethodSettings(store, "StubMerchantA",
 				new PageRequest(1, 20, null), null, null).page();
 
@@ -172,12 +202,10 @@ public class AccountStubContractTest
 		final PaymentMethodSetting setting = service.paymentMethodSetting(store, "StubMerchantA",
 				"PM000000000000000000000001");
 
-		assertEquals("visa", setting.type());
-		assertEquals("Ecommerce", setting.shopperInteraction());
-		assertEquals(List.of("stub-flag"), setting.customRoutingFlags());
-		assertEquals("stub-pm-1", setting.reference());
-		assertTrue(setting.raw().containsKey("visa"));
-		assertEquals(List.of("ST0001", "ST0002"), setting.raw().get("storeIds"));
+		assertEquals("bcmc", setting.type());
+		assertEquals(Boolean.TRUE, setting.enabled());
+		assertEquals(List.of(), setting.storeIds());
+		assertEquals(java.util.Map.of("enableBcmcMobile", Boolean.FALSE), setting.raw().get("bcmc"));
 		assertEquals("/v3/merchants/StubMerchantA/paymentMethodSettings/PM000000000000000000000001",
 				stub.requests().get(0).path());
 	}
