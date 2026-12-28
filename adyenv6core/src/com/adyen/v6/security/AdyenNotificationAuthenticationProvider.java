@@ -35,6 +35,8 @@ import org.springframework.util.Assert;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SignatureException;
 import java.util.Base64;
 
@@ -51,15 +53,50 @@ public class AdyenNotificationAuthenticationProvider {
 
     private static final Logger LOG = Logger.getLogger(AdyenNotificationAuthenticationProvider.class);
 
+    /** Outcome of the HMAC check of a notification. */
+    public enum HmacCheck {
+        /** The signature is valid, or the store has no key and explicitly allows that. */
+        PASSED,
+        /** The store has a key and the signature does not match it. */
+        FAILED,
+        /** The store has no key and does not allow notifications without one. */
+        EMPTY_KEY_REFUSED
+    }
+
+    /**
+     * Which of the two checks a notification passed. For diagnostics inside SAP Commerce only: the caller of the
+     * endpoint must not learn which check failed.
+     */
+    public record CredentialCheck(boolean basicPassed, HmacCheck hmac) {
+        public boolean accepted() {
+            return basicPassed && hmac == HmacCheck.PASSED;
+        }
+    }
+
     public boolean authenticate(final HttpServletRequest request, NotificationRequest notificationRequest, String baseSiteId) {
+        return checkCredentials(request, notificationRequest, baseSiteId).accepted();
+    }
+
+    /**
+     * Runs both checks, always, so that neither the answer nor its timing depends on which of them failed.
+     */
+    public CredentialCheck checkCredentials(final HttpServletRequest request, final NotificationRequest notificationRequest,
+                                            final String baseSiteId) {
         LOG.debug("Trying to authenticate for baseSiteId " + baseSiteId);
 
-        BaseStoreModel baseStore = getBaseStore(baseSiteId);
+        final BaseStoreModel baseStore = getBaseStore(baseSiteId);
 
-        boolean basicAuthenticated = authenticateBasic(request, baseStore);
-        boolean checkHMAC = checkHMACFromAdditionalData(notificationRequest, baseStore);
+        final boolean basicPassed = authenticateBasic(request, baseStore);
+        final boolean hmacPassed = checkHMACFromAdditionalData(notificationRequest, baseStore);
 
-        return basicAuthenticated && checkHMAC;
+        return new CredentialCheck(basicPassed, hmacCheck(hmacPassed, baseStore));
+    }
+
+    private HmacCheck hmacCheck(final boolean passed, final BaseStoreModel baseStore) {
+        if (passed) {
+            return HmacCheck.PASSED;
+        }
+        return StringUtils.isEmpty(baseStore.getAdyenNotificationHMACKey()) ? HmacCheck.EMPTY_KEY_REFUSED : HmacCheck.FAILED;
     }
 
     public boolean authenticate(final HttpServletRequest request, final String requestBody, String baseSiteId) {
@@ -112,11 +149,13 @@ public class AdyenNotificationAuthenticationProvider {
             return false;
         }
 
-        if (notificationUsername.equals(name) && notificationPassword.equals(password)) {
-            return true;
-        }
+        // Both values are compared, each in constant time, so the timing does not tell how much of a guess was right
+        return constantTimeEquals(notificationUsername, name) & constantTimeEquals(notificationPassword, password);
+    }
 
-        return false;
+    private static boolean constantTimeEquals(final String expected, final String actual) {
+        return actual != null && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                actual.getBytes(StandardCharsets.UTF_8));
     }
 
     protected boolean checkHMACFromAdditionalData(NotificationRequest notificationRequest, BaseStoreModel baseStore) {

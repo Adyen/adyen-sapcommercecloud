@@ -1,0 +1,25 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/v3/merchants/[^/]+/webhooks/[^/]+/test"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "data": [
+        {
+          "merchantId": "StubMerchantA",
+          "output": "[accepted]",
+          "requestSent": "{\"live\":\"false\",\"notificationItems\":[]}",
+          "responseCode": "200",
+          "responseTime": "532 ms",
+          "status": "success"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/v3/me",
+    "headers": {
+      "X-Stub-Profile": {
+        "equalTo": "missing-roles"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "S2-STUB0002",
+      "username": "ws@Company.StubCompany",
+      "companyName": "StubCompany",
+      "active": true,
+      "roles": [
+        "Management API - Accounts read",
+        "Management API - Webhooks read"
+      ],
+      "allowedOrigins": []
+    }
+  }
+}

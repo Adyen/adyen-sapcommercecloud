@@ -6,6 +6,7 @@ import com.adyen.v6.events.AbstractNotificationEvent;
 import com.adyen.v6.events.builder.*;
 import com.adyen.v6.model.AdyenNotificationModel;
 import com.adyen.v6.repository.AdyenNotificationRepository;
+import com.adyen.v6.repository.OrderRepository;
 import com.adyen.v6.service.AdyenNotificationV2Service;
 import com.google.gson.Gson;
 import de.hybris.platform.servicelayer.event.EventService;
@@ -19,10 +20,16 @@ import java.util.*;
 public class DefaultAdyenNotificationV2Service implements AdyenNotificationV2Service {
     private static final org.apache.log4j.Logger LOG = Logger.getLogger(DefaultAdyenNotificationV2Service.class);
     private static final String EVENT_CODE_DONATION = "DONATION";
+    /**
+     * Starts the merchant reference of every notification the Adyen Cockpit asks Adyen to send as a webhook test.
+     * The cockpit sends the same value, so it must not be changed on one side only.
+     */
+    public static final String TEST_REFERENCE_PREFIX = "ADYENCOCKPIT-TEST-";
 
     private ModelService modelService;
     private EventService eventService;
     private AdyenNotificationRepository adyenNotificationRepository;
+    private OrderRepository orderRepository;
     private Map<String, AbstractNotificationEventBuilder> eventTemplateMap;
 
 
@@ -42,6 +49,11 @@ public class DefaultAdyenNotificationV2Service implements AdyenNotificationV2Ser
     public void onRequest(final NotificationRequest notificationRequest) {
         for (NotificationRequestItem item : notificationRequest.getNotificationItems()) {
             try {
+                if (isTestNotification(item)) {
+                    // the reference carries the id of the test run, so it is not logged
+                    LOG.info("Ignoring webhook test notification " + item.getEventCode());
+                    continue;
+                }
                 if (isDuplicate(item)) {
                     LOG.info("Ignoring already processed " + item.getEventCode()
                             + " notification with PSP reference " + item.getPspReference());
@@ -53,6 +65,24 @@ public class DefaultAdyenNotificationV2Service implements AdyenNotificationV2Ser
             } catch (Exception e) {
                 LOG.error("NotificationRequestItem processing failed.", e);
             }
+        }
+    }
+
+    /**
+     * A webhook test has the test prefix and matches no order. A reference that does match an order is a real
+     * payment whatever it is called, and so is one that could not be looked up.
+     */
+    protected boolean isTestNotification(final NotificationRequestItem item) {
+        final String merchantReference = item.getMerchantReference();
+        if (!StringUtils.startsWith(merchantReference, TEST_REFERENCE_PREFIX)) {
+            return false;
+        }
+        try {
+            return orderRepository.getOrderModel(merchantReference) == null;
+        } catch (RuntimeException e) {
+            LOG.warn("Order lookup failed for a " + item.getEventCode()
+                    + " notification with the webhook test prefix, processing it as a real one", e);
+            return false;
         }
     }
 
@@ -142,5 +172,9 @@ public class DefaultAdyenNotificationV2Service implements AdyenNotificationV2Ser
 
     public void setAdyenNotificationRepository(final AdyenNotificationRepository adyenNotificationRepository) {
         this.adyenNotificationRepository = adyenNotificationRepository;
+    }
+
+    public void setOrderRepository(final OrderRepository orderRepository) {
+        this.orderRepository = orderRepository;
     }
 }

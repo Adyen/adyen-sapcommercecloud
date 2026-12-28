@@ -13,6 +13,12 @@ public enum ErrorCode
 	/** Reserved: the retyped {@code confirmation.storeName} does not match the store; not thrown yet. */
 	STORE_NAME_MISMATCH(400),
 	PERMISSION_DENIED(403),
+	/**
+	 * The store's Management API key lacks a role the feature needs. {@code details.feature} names the feature
+	 * and {@code details.missingRoles} the roles, as Adyen calls them. The user's own rights are
+	 * {@link #PERMISSION_DENIED}.
+	 */
+	PROVIDER_ROLE_MISSING(403),
 	UNKNOWN_ENDPOINT(404),
 	UNKNOWN_STORE(404),
 	OPERATION_IN_PROGRESS(409),

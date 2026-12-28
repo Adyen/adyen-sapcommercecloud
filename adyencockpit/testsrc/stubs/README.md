@@ -65,6 +65,7 @@ Each provider answers the same profiles:
 | `429`     | Too many requests with `Retry-After: 2`.                                               |
 | `500`     | Server error (used to prove GET retries and that writes are not retried).              |
 | `599`     | A status Spring does not know (management stub only): the code must be kept and, on a GET, retried like a 5xx. |
+| `missing-roles` | `GET /v3/me` only (management stub): a key without *API credentials read and write* and with *Webhooks read* instead of *read and write*. |
 | `timeout` | A normal 200 held back by `fixedDelayMilliseconds: 1500`; the test sets a shorter read timeout (300 ms; other calls use 1 s). |
 
 The profile in force is the request's own `X-Stub-Profile` header when it sends one, otherwise the server's
@@ -93,6 +94,13 @@ guard. Retry rules of a GET, as the tests pin them:
 Log claim: no line the client passes to its `logLine` hook contains the key (captured through that hook),
 and a source-level test fails if `ManagementApiClient` logs anywhere but inside `logLine`. System.out/err
 are not captured: log4j2's console appender keeps its original stream, so that capture would prove nothing.
+
+## Stubs not recorded from a real call
+
+`webhooks-test.json` was written from Adyen's published OpenAPI specification (Management API v3,
+`TestWebhookResponse` and its example), not recorded. Replace it with a recording when one is made. Two facts of
+that specification matter to its users: `CUSTOM` sends one notification per call, and `status` is `success` for
+any 2xx answer, so a notification SAP Commerce refuses with a 200 and `[not-accepted]` is a `success` too.
 
 ## Recording a new stub from a real sandbox call
 
@@ -136,7 +144,7 @@ groups:
 | My API credential (`GET /me`)                       | `MyApiCredentialApi`, `MeApiCredential`                     | raw REST     | See below. The cockpit needs four fields (`active`, `roles`, `username`, `companyName`) and must tolerate role names Adyen renders inconsistently. |
 | Merchant accounts (`GET /merchants`)                | `AccountMerchantLevelApi`, `ListMerchantResponse`           | raw REST     | Reads `id`, `name`, `status` only. |
 | API credentials (`POST /merchants/{id}/apiCredentials`) | `ApiCredentialsMerchantLevelApi`, `CreateApiCredentialResponse` | raw REST | The response holds the API key, returned once; a raw map keeps it out of generated `toString()`/logging. |
-| Webhooks (`POST .../webhooks`, `.../generateHmac`, PATCH, DELETE) | `WebhooksMerchantLevelApi`, `Webhook`, `GenerateHmacKeyResponse` | raw REST | The request carries a password; the cockpit builds it as a record whose `toString()` masks it. |
+| Webhooks (`POST .../webhooks`, `.../generateHmac`, `.../test`, PATCH, DELETE) | `WebhooksMerchantLevelApi`, `Webhook`, `GenerateHmacKeyResponse` | raw REST | The request carries a password; the cockpit builds it as a record whose `toString()` masks it. |
 | Allowed origins (sent inside the credential request)| `AllowedOriginsMerchantLevelApi`, `CreateAllowedOriginRequest` | raw REST | Registered in the same request as the credential, so there is no separate call. |
 
 Why raw REST for all of them:

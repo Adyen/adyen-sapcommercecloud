@@ -22,6 +22,14 @@
         <property name="lockService" ref="adyencockpitLockService"/>
     </bean>
 
+    <bean id="adyencockpitKeyRolesService" class="com.adyen.cockpit.keyroles.DefaultKeyRolesService">
+        <property name="managementApiClient" ref="adyencockpitManagementApiClient"/>
+    </bean>
+
+    <bean id="adyencockpitWebhookTestSender" class="com.adyen.cockpit.webhook.WebhookTestSender">
+        <property name="managementApiClient" ref="adyencockpitManagementApiClient"/>
+    </bean>
+
     <bean id="adyencockpitRouteRegistry" class="com.adyen.cockpit.api.DefaultCockpitRouteRegistry"/>
 
     <bean id="adyencockpitAccess" class="com.adyen.cockpit.api.CockpitAccess"/>
@@ -43,9 +51,15 @@
     <bean id="adyencockpitSetupProvisionRoute" class="com.adyen.cockpit.setup.routes.SetupProvisionRoute"
           parent="adyencockpitSetupRouteParent"/>
 
+    <bean id="adyencockpitKeyPermissionsRoute" class="com.adyen.cockpit.keyroles.KeyPermissionsRoute">
+        <property name="keyRolesService" ref="adyencockpitKeyRolesService"/>
+        <property name="baseStoreService" ref="baseStoreService"/>
+    </bean>
+
     <!-- Shared wiring of the setup routes; abstract, so it is not a route itself. -->
     <bean id="adyencockpitSetupRouteParent" abstract="true">
         <property name="setupService" ref="adyencockpitSetupService"/>
+        <property name="keyRolesService" ref="adyencockpitKeyRolesService"/>
         <property name="baseStoreService" ref="baseStoreService"/>
     </bean>
 

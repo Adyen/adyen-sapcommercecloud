@@ -4,6 +4,7 @@ import com.adyen.cockpit.api.CockpitApiException;
 import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.ErrorCode;
+import com.adyen.cockpit.keyroles.CockpitFeature;
 import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.dto.SetupRequests;
 
@@ -26,6 +27,7 @@ public class SetupMerchantAccountRoute extends AbstractSetupRoute
 		{
 			throw new CockpitApiException(ErrorCode.INVALID_REQUEST, "Name a base store and a merchant account.");
 		}
+		keyRoles().requireRoles(store, CockpitFeature.MERCHANT_ACCOUNTS);
 		final boolean saved;
 		try
 		{

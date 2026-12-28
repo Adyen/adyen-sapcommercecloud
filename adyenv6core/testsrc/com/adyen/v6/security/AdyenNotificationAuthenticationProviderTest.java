@@ -17,6 +17,7 @@ import java.security.SignatureException;
 import java.util.Base64;
 import java.util.Collections;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -214,5 +215,88 @@ public class AdyenNotificationAuthenticationProviderTest {
         when(hmacValidator.validateHMAC("some-signature", HMAC_KEY, REQUEST_BODY)).thenReturn(true);
 
         assertTrue(provider.authenticate(request, REQUEST_BODY, BASE_SITE_ID));
+    }
+
+    // --- checkCredentials(): which of the two checks failed ---
+
+    @Test
+    public void reportsWrongPasswordSeparatelyFromAValidSignature() throws Exception {
+        givenBaseStoreResolves();
+        givenConfiguredCredentials();
+        givenBasicAuthHeader(USERNAME, "wrong");
+        givenItemSignature(true);
+
+        assertResult(false, AdyenNotificationAuthenticationProvider.HmacCheck.PASSED);
+    }
+
+    @Test
+    public void reportsWrongHmacKeySeparatelyFromAValidPassword() throws Exception {
+        givenBaseStoreResolves();
+        givenConfiguredCredentials();
+        givenBasicAuthHeader(USERNAME, PASSWORD);
+        givenItemSignature(false);
+
+        assertResult(true, AdyenNotificationAuthenticationProvider.HmacCheck.FAILED);
+    }
+
+    @Test
+    public void reportsARefusedEmptyHmacKey() {
+        givenBaseStoreResolves();
+        givenConfiguredCredentials();
+        givenBasicAuthHeader(USERNAME, PASSWORD);
+        when(baseStore.getAdyenNotificationHMACKey()).thenReturn("");
+        when(baseStore.getAdyenAllowEmptyHMACKey()).thenReturn(false);
+
+        assertResult(true, AdyenNotificationAuthenticationProvider.HmacCheck.EMPTY_KEY_REFUSED);
+    }
+
+    @Test
+    public void reportsAnAllowedEmptyHmacKeyAsPassed() {
+        givenBaseStoreResolves();
+        givenConfiguredCredentials();
+        givenBasicAuthHeader(USERNAME, PASSWORD);
+        when(baseStore.getAdyenNotificationHMACKey()).thenReturn("");
+        when(baseStore.getAdyenAllowEmptyHMACKey()).thenReturn(true);
+
+        assertResult(true, AdyenNotificationAuthenticationProvider.HmacCheck.PASSED);
+    }
+
+    // --- password comparison ---
+
+    @Test
+    public void comparesNonAsciiCredentials() {
+        when(baseStore.getAdyenNotificationUsername()).thenReturn(USERNAME);
+        when(baseStore.getAdyenNotificationPassword()).thenReturn("p\u00e4ss");
+
+        assertTrue(provider.tryToAuthenticate(USERNAME, "p\u00e4ss", baseStore));
+        assertFalse(provider.tryToAuthenticate(USERNAME, "p?ss", baseStore));
+    }
+
+    @Test
+    public void rejectsAWrongUsernameAPrefixOfThePasswordAndNulls() {
+        givenConfiguredCredentials();
+
+        assertFalse(provider.tryToAuthenticate("other", PASSWORD, baseStore));
+        assertFalse(provider.tryToAuthenticate(USERNAME, "notif", baseStore));
+        assertFalse(provider.tryToAuthenticate(null, PASSWORD, baseStore));
+        assertFalse(provider.tryToAuthenticate(USERNAME, null, baseStore));
+    }
+
+    private void givenItemSignature(final boolean valid) throws SignatureException {
+        givenHmacValidator();
+        when(baseStore.getAdyenNotificationHMACKey()).thenReturn(HMAC_KEY);
+        when(hmacValidator.validateHMAC(any(NotificationRequestItem.class), eq(HMAC_KEY))).thenReturn(valid);
+    }
+
+    private void assertResult(final boolean basicPassed, final AdyenNotificationAuthenticationProvider.HmacCheck hmac) {
+        final NotificationRequest notification = notificationRequestWithOneItem();
+        final AdyenNotificationAuthenticationProvider.CredentialCheck result =
+                provider.checkCredentials(request, notification, BASE_SITE_ID);
+
+        assertEquals(basicPassed, result.basicPassed());
+        assertEquals(hmac, result.hmac());
+        final boolean accepted = basicPassed && hmac == AdyenNotificationAuthenticationProvider.HmacCheck.PASSED;
+        assertEquals(accepted, result.accepted());
+        assertEquals(accepted, provider.authenticate(request, notification, BASE_SITE_ID));
     }
 }

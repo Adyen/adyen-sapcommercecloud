@@ -8,6 +8,7 @@ import com.adyen.cockpit.api.CockpitApiException;
 import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.CockpitResponse;
 import com.adyen.cockpit.api.ErrorCode;
+import com.adyen.cockpit.keyroles.CockpitFeature;
 import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.dto.ProvisionReport;
 import com.adyen.cockpit.setup.dto.SetupRequests;
@@ -39,6 +40,8 @@ public class SetupProvisionRoute extends AbstractSetupRoute
 		{
 			throw new CockpitApiException(ErrorCode.REQUEST_REJECTED, problem.get());
 		}
+		// Before the first step: a run that stops at the webhook has already created a credential.
+		keyRoles().requireRoles(store, CockpitFeature.STOREFRONT_CREDENTIAL, CockpitFeature.WEBHOOK_SETUP);
 		final ProvisionReport report;
 		try
 		{

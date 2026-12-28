@@ -5,9 +5,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -15,6 +13,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.adyen.cockpit.keyroles.CockpitFeature;
+import com.adyen.cockpit.keyroles.KeyRoles;
+import com.adyen.cockpit.keyroles.ManagementRole;
 import com.adyen.cockpit.lock.CockpitLock;
 import com.adyen.cockpit.lock.CockpitLockService;
 import com.adyen.cockpit.lock.CockpitLockService.Operations;
@@ -39,25 +40,6 @@ import de.hybris.platform.store.services.BaseStoreService;
 public class DefaultCockpitSetupService implements CockpitSetupService
 {
 	private static final Logger LOG = LoggerFactory.getLogger(DefaultCockpitSetupService.class);
-
-	/**
-	 * What the setup cannot do without, as Adyen names them. Creating the storefront credential needs the
-	 * first, the webhook and its HMAC key the second, the merchant account list the third. A key missing one
-	 * authenticates fine and then fails partway, which is why they are checked before the key is kept.
-	 */
-	static final List<String> REQUIRED_ROLES = List.of(
-			"Management API—API credentials read and write",
-			"Management API—Webhooks read and write",
-			"Management API—Accounts read");
-
-	/**
-	 * Each required role once case, dash characters and spacing are normalised away. Adyen renders the
-	 * dash in these names inconsistently, even within one response, so the raw names cannot be compared.
-	 */
-	private static final List<String> REQUIRED_ROLE_MARKERS = List.of(
-			"api credentials read and write",
-			"webhooks read and write",
-			"accounts read");
 
 	/** What the storefront's credential is for. Payments only; it never administers the account. */
 	private static final List<String> CHECKOUT_ROLES = List.of("Checkout webservice role");
@@ -162,18 +144,10 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			return new CredentialCheck(false, false, null, null, List.of(), rejectionOf(me.failure()));
 		}
 
-		final Object rawRoles = me.body().get("roles");
-		final List<String> roles = rawRoles instanceof List<?> list
-				? list.stream().filter(Objects::nonNull).map(Object::toString).toList()
-				: List.of();
-		final List<String> missing = new ArrayList<>();
-		for (int i = 0; i < REQUIRED_ROLES.size(); i++)
-		{
-			if (!holdsRole(roles, REQUIRED_ROLE_MARKERS.get(i)))
-			{
-				missing.add(REQUIRED_ROLES.get(i));
-			}
-		}
+		// A key missing one of these authenticates fine and then fails partway, so it is checked before it is kept.
+		final List<String> roles = KeyRoles.namesIn(me.body());
+		final List<String> missing = CockpitFeature.setupRoles().stream().filter(role -> !role.heldBy(roles))
+				.map(ManagementRole::label).toList();
 
 		final boolean active = Boolean.TRUE.equals(me.body().get("active"));
 		final String username = (String) me.body().get("username");
@@ -450,16 +424,6 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			return null;
 		}
 		return store.getCmsSites().stream().filter(site -> siteUid.equals(site.getUid())).findFirst().orElse(null);
-	}
-
-	private static boolean holdsRole(final List<String> roles, final String marker)
-	{
-		return roles.stream().anyMatch(role -> normalise(role).contains(marker));
-	}
-
-	private static String normalise(final String role)
-	{
-		return role.toLowerCase(Locale.ROOT).replaceAll("\\p{Pd}", " ").replaceAll("\\s+", " ").trim();
 	}
 
 	private static String rejectionOf(final Failure failure)

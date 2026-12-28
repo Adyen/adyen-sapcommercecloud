@@ -9,6 +9,7 @@ import com.adyen.cockpit.api.AbstractCockpitRoute;
 import com.adyen.cockpit.api.CockpitAccess;
 import com.adyen.cockpit.api.CockpitApiException;
 import com.adyen.cockpit.api.ErrorCode;
+import com.adyen.cockpit.keyroles.KeyRolesService;
 import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.CockpitSetupService;
 
@@ -24,6 +25,7 @@ public abstract class AbstractSetupRoute extends AbstractCockpitRoute
 {
 	private CockpitSetupService setupService;
 	private BaseStoreService baseStoreService;
+	private KeyRolesService keyRolesService;
 
 	protected AbstractSetupRoute(final Method method, final String path, final boolean write, final String auditAction)
 	{
@@ -39,6 +41,11 @@ public abstract class AbstractSetupRoute extends AbstractCockpitRoute
 	protected CockpitSetupService setup()
 	{
 		return setupService;
+	}
+
+	protected KeyRolesService keyRoles()
+	{
+		return keyRolesService;
 	}
 
 	/**
@@ -78,6 +85,11 @@ public abstract class AbstractSetupRoute extends AbstractCockpitRoute
 	public void setSetupService(final CockpitSetupService setupService)
 	{
 		this.setupService = setupService;
+	}
+
+	public void setKeyRolesService(final KeyRolesService keyRolesService)
+	{
+		this.keyRolesService = keyRolesService;
 	}
 
 	public void setBaseStoreService(final BaseStoreService baseStoreService)

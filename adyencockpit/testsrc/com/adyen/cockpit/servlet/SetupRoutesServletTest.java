@@ -28,6 +28,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.adyen.cockpit.api.routes.BootstrapRoute;
 import com.adyen.cockpit.setup.CockpitSetupService;
+import com.adyen.cockpit.keyroles.KeyRolesService;
 import com.adyen.cockpit.lock.CockpitLockHeldException;
 import com.adyen.cockpit.setup.dto.CredentialCheck;
 import com.adyen.cockpit.setup.dto.MerchantAccountView;
@@ -87,6 +88,8 @@ public class SetupRoutesServletTest
 	{
 		route.setSetupService(setup);
 		route.setBaseStoreService(stores);
+		// Lets every key through; KeyPermissionsServletTest covers a key that lacks a role.
+		route.setKeyRolesService(mock(KeyRolesService.class));
 		return route;
 	}
 

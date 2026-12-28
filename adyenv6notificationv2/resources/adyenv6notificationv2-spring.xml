@@ -11,6 +11,7 @@
 		<property name="modelService" ref="modelService"/>
 		<property name="eventService" ref="eventService"/>
 		<property name="adyenNotificationRepository" ref="adyenNotificationRepository"/>
+		<property name="orderRepository" ref="adyenOrderRepository"/>
 	</bean>
 
 </beans>

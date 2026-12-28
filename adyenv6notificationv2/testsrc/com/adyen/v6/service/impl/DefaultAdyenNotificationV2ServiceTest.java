@@ -5,7 +5,9 @@ import com.adyen.model.notification.NotificationRequestItem;
 import com.adyen.v6.events.DonationEvent;
 import com.adyen.v6.model.AdyenNotificationModel;
 import com.adyen.v6.repository.AdyenNotificationRepository;
+import com.adyen.v6.repository.OrderRepository;
 import de.hybris.bootstrap.annotations.UnitTest;
+import de.hybris.platform.core.model.order.OrderModel;
 import de.hybris.platform.servicelayer.event.EventService;
 import de.hybris.platform.servicelayer.model.ModelService;
 import org.junit.Before;
@@ -14,6 +16,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
+import java.util.Arrays;
 import java.util.Collections;
 
 import static org.junit.Assert.assertTrue;
@@ -24,6 +27,7 @@ import static org.mockito.Mockito.*;
 @RunWith(MockitoJUnitRunner.class)
 public class DefaultAdyenNotificationV2ServiceTest {
     private static final String DONATION = "DONATION";
+    private static final String TEST_REFERENCE = "ADYENCOCKPIT-TEST-0b5c9a52-6f0e-4b8e-9f43-0d6f3f1c2a77";
 
     @Mock
     private ModelService modelService;
@@ -31,6 +35,8 @@ public class DefaultAdyenNotificationV2ServiceTest {
     private EventService eventService;
     @Mock
     private AdyenNotificationRepository adyenNotificationRepository;
+    @Mock
+    private OrderRepository orderRepository;
     @Mock
     private AdyenNotificationModel notificationModel;
 
@@ -42,6 +48,7 @@ public class DefaultAdyenNotificationV2ServiceTest {
         service.setModelService(modelService);
         service.setEventService(eventService);
         service.setAdyenNotificationRepository(adyenNotificationRepository);
+        service.setOrderRepository(orderRepository);
     }
 
     @Test
@@ -121,6 +128,81 @@ public class DefaultAdyenNotificationV2ServiceTest {
 
         verify(modelService).save(notificationModel);
         verify(eventService).publishEvent(any(DonationEvent.class));
+    }
+
+    @Test
+    public void ignoresTestNotificationThatMatchesNoOrder() {
+        when(orderRepository.getOrderModel(TEST_REFERENCE)).thenReturn(null);
+
+        service.onRequest(requestOf(authorisation(TEST_REFERENCE)));
+
+        verify(modelService, never()).create(AdyenNotificationModel.class);
+        verify(modelService, never()).save(any());
+        verify(eventService, never()).publishEvent(any());
+    }
+
+    @Test
+    public void processesTestPrefixedNotificationThatMatchesAnOrder() {
+        when(orderRepository.getOrderModel(TEST_REFERENCE)).thenReturn(mock(OrderModel.class));
+        givenAuthorisationIsStored();
+
+        service.onRequest(requestOf(authorisation(TEST_REFERENCE)));
+
+        verify(modelService).save(notificationModel);
+        verify(eventService).publishEvent(any());
+    }
+
+    @Test
+    public void processesTestPrefixedNotificationWhenTheOrderLookupFails() {
+        when(orderRepository.getOrderModel(TEST_REFERENCE)).thenThrow(new IllegalStateException("db down"));
+        givenAuthorisationIsStored();
+
+        service.onRequest(requestOf(authorisation(TEST_REFERENCE)));
+
+        verify(modelService).save(notificationModel);
+        verify(eventService).publishEvent(any());
+    }
+
+    @Test
+    public void processesNormalNotificationWithoutAnOrderLookup() {
+        givenAuthorisationIsStored();
+
+        service.onRequest(requestOf(authorisation("00001234")));
+
+        verifyNoInteractions(orderRepository);
+        verify(modelService).save(notificationModel);
+        verify(eventService).publishEvent(any());
+    }
+
+    @Test
+    public void ignoresOnlyTheTestItemOfAMixedRequest() {
+        when(orderRepository.getOrderModel(TEST_REFERENCE)).thenReturn(null);
+        givenAuthorisationIsStored();
+
+        service.onRequest(requestOf(authorisation(TEST_REFERENCE), authorisation("00001234")));
+
+        verify(modelService, times(1)).save(notificationModel);
+        verify(eventService, times(1)).publishEvent(any());
+    }
+
+    private void givenAuthorisationIsStored() {
+        when(modelService.create(AdyenNotificationModel.class)).thenReturn(notificationModel);
+        when(notificationModel.getEventCode()).thenReturn("AUTHORISATION");
+    }
+
+    private NotificationRequest requestOf(final NotificationRequestItem... items) {
+        final NotificationRequest request = new NotificationRequest();
+        request.setNotificationItems(Arrays.asList(items));
+        return request;
+    }
+
+    private NotificationRequestItem authorisation(final String merchantReference) {
+        final NotificationRequestItem item = new NotificationRequestItem();
+        item.setEventCode("AUTHORISATION");
+        item.setPspReference("auth-psp");
+        item.setMerchantReference(merchantReference);
+        item.setSuccess(true);
+        return item;
     }
 
     private NotificationRequestItem donationNotification() {
