@@ -174,6 +174,9 @@ public class AccountStubContractTest
 		// The plural is what Adyen sends.
 		assertFilled(page, PaymentMethodSetting::storeIds);
 		assertFilled(page, PaymentMethodSetting::businessLineId);
+		assertFilled(page, PaymentMethodSetting::shopperInteraction);
+		assertFilled(page, PaymentMethodSetting::customRoutingFlags);
+		assertFilled(page, PaymentMethodSetting::reference);
 		assertEquals(List.of("ST0001", "ST0002"), page.items().get(0).storeIds());
 	}
 

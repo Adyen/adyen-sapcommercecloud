@@ -125,9 +125,11 @@ Recorded from a live test account on 2026-12-28, with identifiers, names and fre
   `payment-method-setting-details.json`.
 - `stores-empty.json` (profile `empty`): the account has no stores.
 
-**Synthetic**, written by hand from the Management API v3 schema, because the recorded account has no such data:
+**Synthetic**, written by hand from the Management API v3 schema; the recorded account has no stores and none of
+the columns named below:
 
 - `stores.json`: 12 stores.
+- `merchants.json`: two merchants with every column of the list.
 - `payment-method-settings-all-columns.json` (profile `all-columns`): the recording has no `allowed`,
   `verificationStatus` or `businessLineId`, and its `storeIds` are empty.
 
@@ -157,7 +159,8 @@ groups:
 | Management API group (path)                         | Library offers                                              | Cockpit uses | Why |
 |-----------------------------------------------------|-------------------------------------------------------------|--------------|-----|
 | My API credential (`GET /me`)                       | `MyApiCredentialApi`, `MeApiCredential`                     | raw REST     | See below. The cockpit needs four fields (`active`, `roles`, `username`, `companyName`) and must tolerate role names Adyen renders inconsistently. |
-| Merchant accounts (`GET /merchants`)                | `AccountMerchantLevelApi`, `ListMerchantResponse`           | raw REST     | Reads `id`, `name`, `status` only. |
+| Merchant accounts (`GET /merchants`)                | `AccountMerchantLevelApi`, `ListMerchantResponse`           | raw REST     | The setup wizard reads `id`, `name` and `status`; the account browser also city, settlement currency and website. |
+| Account browser: merchant details, stores, payment method settings (`GET /merchants/{id}`, `.../stores`, `.../paymentMethodSettings`) | `AccountMerchantLevelApi`, `AccountStoreLevelApi`, `PaymentMethodsMerchantLevelApi` | raw REST | Read-only, mapped to the cockpit's own records in `com.adyen.cockpit.account.dto`; the library is part of `adyenv6core`, which the cockpit stays independent of. |
 | API credentials (`POST /merchants/{id}/apiCredentials`) | `ApiCredentialsMerchantLevelApi`, `CreateApiCredentialResponse` | raw REST | The response holds the API key, returned once; a raw map keeps it out of generated `toString()`/logging. |
 | Webhooks (`POST .../webhooks`, `.../generateHmac`, PATCH, DELETE) | `WebhooksMerchantLevelApi`, `Webhook`, `GenerateHmacKeyResponse` | raw REST | The request carries a password; the cockpit builds it as a record whose `toString()` masks it. |
 | Allowed origins (sent inside the credential request)| `AllowedOriginsMerchantLevelApi`, `CreateAllowedOriginRequest` | raw REST | Registered in the same request as the credential, so there is no separate call. |
@@ -176,5 +179,5 @@ Why raw REST for all of them:
 4. **Narrow use.** The cockpit reads a handful of fields; typed models for the full Management payloads add
    a coupling to the library's model versions without removing any code.
 
-Revisit this per group when a feature needs a large part of a model (for example terminal or payment-method
-settings): there the library's models are the better fit, called with a `Client` built for the store.
+Revisit this per group when a feature needs a large part of a model (for example terminal
+settings, or changing payment method settings): there the library's models are the better fit, called with a `Client` built for the store.

@@ -238,6 +238,37 @@ public class DefaultAccountServiceTest
 	}
 
 	@Test
+	public void aSearchReadsEveryPageWhenAdyenSendsNoLinks()
+	{
+		final List<Map<String, Object>> all = merchants(250);
+		all.get(229).put("name", "Needle Trading");
+		serve(call -> {
+			final Map<String, Object> body = new java.util.LinkedHashMap<>(FakeManagementApiClient.listing(call, all).body());
+			body.remove("_links");
+			return FakeManagementApiClient.ok(body);
+		});
+
+		final MerchantPage result = service.merchants(store("us", "k", Boolean.TRUE), FIRST, "needle", List.of());
+
+		assertEquals(1, result.page().items().size());
+		assertFalse(result.truncated());
+		assertEquals(3, client.calls().size());
+	}
+
+	@Test
+	public void theMerchantDetailsCarryThePricingPlanAndTheLivePrefix()
+	{
+		serve(call -> FakeManagementApiClient.ok(Map.of("id", "M1", "pricingPlan", "stubPlan", "dataCenters",
+				List.of(Map.of("name", "default", "livePrefix", "stub-prefix")))));
+
+		final com.adyen.cockpit.account.dto.Merchant merchant = service.merchant(store("us", "k", Boolean.TRUE), "M1")
+				.merchant();
+
+		assertEquals("stubPlan", merchant.pricingPlan());
+		assertEquals("stub-prefix", merchant.dataCenters().get(0).livePrefix());
+	}
+
+	@Test
 	public void theSearchMatchesIdNameAndCityIgnoringCase()
 	{
 		final List<Map<String, Object>> all = merchants(3);

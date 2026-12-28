@@ -95,7 +95,7 @@ public class DefaultAccountService implements AccountService
 					matches.add(merchant);
 				}
 			}
-			if (items.isEmpty() || !hasNext(body))
+			if (items.isEmpty() || !hasNext(body, number))
 			{
 				break;
 			}
@@ -334,8 +334,7 @@ public class DefaultAccountService implements AccountService
 		final Map<String, Object> linkMap = links instanceof Map<?, ?> ? (Map<String, Object>) links : null;
 		final Page<T> result = pageTranslators.fromAdyen(items(body, type), page, linkMap,
 				total instanceof Number n ? n : null);
-		// Adyen sends the payment method settings without _links; only pagesTotal tells of a further page.
-		if (linkMap == null && body.get("pagesTotal") instanceof Number pages && pages.intValue() > page.pageNumber())
+		if (result.next() == null && hasNext(body, page.pageNumber()))
 		{
 			return new Page<>(result.items(), result.pageNumber(), result.pageSize(), result.totalItems(),
 					String.valueOf(page.pageNumber() + 1));
@@ -343,10 +342,15 @@ public class DefaultAccountService implements AccountService
 		return result;
 	}
 
-	protected boolean hasNext(final Map<String, Object> body)
+	/** Adyen sends some listings without {@code _links}; then only {@code pagesTotal} tells of a further page. */
+	protected boolean hasNext(final Map<String, Object> body, final int pageNumber)
 	{
-		return body.get("_links") instanceof Map<?, ?> links && links.get("next") instanceof Map<?, ?> next
-				&& next.get("href") instanceof String href && StringUtils.isNotBlank(href);
+		if (body.get("_links") instanceof Map<?, ?> links)
+		{
+			return links.get("next") instanceof Map<?, ?> next && next.get("href") instanceof String href
+					&& StringUtils.isNotBlank(href);
+		}
+		return body.get("pagesTotal") instanceof Number pages && pages.intValue() > pageNumber;
 	}
 
 	protected List<String> typesWithErrors(final Map<String, Object> body)
