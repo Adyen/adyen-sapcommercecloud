@@ -9,7 +9,7 @@ import { PaymentMethodSetting, PaymentMethodSettingsPage as SettingsAnswer } fro
 import { ListQuery } from '../../core/list-query';
 import { Page } from '../../core/page.types';
 import { AccountError } from './account-error.component';
-import { listOf, sameFilters, withFilters, yesNo } from './account-format';
+import { listOf, pageSizesFor, sameFilters, withFilters, yesNo } from './account-format';
 import { loadOnChange } from './account-load';
 import { MerchantNav } from './merchant-nav.component';
 
@@ -64,7 +64,7 @@ interface SettingRow {
       <b-skeleton variant="text" [lines]="6" label="Loading the payment method settings" />
     } @else {
       <b-data-grid [columns]="columns" [page]="page()" [query]="query()" [loading]="loaded().loading" [clickable]="true"
-                   caption="Payment method settings" [filterLabels]="{ storeId: 'Store', businessLineId: 'Business line' }"
+                   [pageSizes]="pageSizes()" caption="Payment method settings" [filterLabels]="{ storeId: 'Store', businessLineId: 'Business line' }"
                    emptyTitle="No payment method settings" emptyDetails="Nothing is configured for this merchant account."
                    (queryChange)="changed($event)" (rowClick)="open($event)" />
     }
@@ -113,6 +113,7 @@ export class PaymentMethodSettingsPage {
     const data: SettingsAnswer | null = this.loaded().data;
     return data ? { ...data.page, items: data.page.items.map(toRow) } : null;
   });
+  protected readonly pageSizes = computed(() => pageSizesFor(this.page()?.totalItems));
   protected readonly missingTypes = computed(() => this.loaded().data?.typesWithErrors ?? []);
 
   protected inputError(field: 'storeId' | 'businessLineId'): string | null {

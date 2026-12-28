@@ -32,6 +32,21 @@ describe('PaymentMethodSettingsPage', () => {
     expect(paypal[1]).toBe('No');
   });
 
+  it('can be split into pages of 10', async () => {
+    backend.settings = Array.from({ length: 22 }, (_, i) => ({ ...backend.settings[0], id: `PM${i + 1}` }));
+    const opened = await openPage(backend, URL, PaymentMethodSettingsPage);
+    expect(rows(opened.root).length).toBe(20);
+
+    const select = opened.root.querySelector('.b-data-grid__page-size select') as HTMLSelectElement;
+    select.value = '10';
+    select.dispatchEvent(new Event('change'));
+    await settle(opened.harness);
+
+    expect(backend.to(/payment-method-settings$/).at(-1)?.params.get('pageSize')).toBe('10');
+    expect(rows(opened.root).length).toBe(10);
+    expect(opened.root.textContent).toContain('Page 1 of 3');
+  });
+
   it('asks for the store of the address without filters at first', async () => {
     await openPage(backend, URL, PaymentMethodSettingsPage);
 
