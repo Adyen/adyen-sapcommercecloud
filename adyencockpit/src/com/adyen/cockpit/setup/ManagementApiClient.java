@@ -9,6 +9,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.LongSupplier;
 import java.util.function.UnaryOperator;
 
@@ -115,7 +116,7 @@ public class ManagementApiClient implements DisposableBean
 		 */
 		public static Environment of(final BaseStoreModel store)
 		{
-			return CockpitStoreMode.isTest(store) ? TEST : LIVE;
+			return CockpitStoreMode.isTest(Objects.requireNonNull(store, "store")) ? TEST : LIVE;
 		}
 	}
 
@@ -292,7 +293,10 @@ public class ManagementApiClient implements DisposableBean
 		return execute(endpointFor(store) + path, method, body, key);
 	}
 
-	/** The endpoint of the environment the store's test mode names. */
+	/**
+	 * The endpoint of the environment the store's test mode names. Override it together with the servlet's
+	 * live-store check and the setup service's {@code isTestStore} to read test mode differently.
+	 */
 	public String endpointFor(final BaseStoreModel store)
 	{
 		return Environment.of(store).endpoint();

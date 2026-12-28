@@ -5,7 +5,17 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
 import org.junit.Test;
+
+import com.adyen.cockpit.stubs.StubServer;
 
 import de.hybris.bootstrap.annotations.UnitTest;
 import de.hybris.platform.store.BaseStoreModel;
@@ -33,27 +43,37 @@ public class CockpitStoreModeTest
 		assertFalse(CockpitStoreMode.isTest(null));
 	}
 
-	/** No other reading of the flag may creep back into the cockpit's sources. */
+	/**
+	 * No other reading of the flag may creep back into the cockpit's sources (extension and Backoffice code). The scan
+	 * must see CockpitStoreMode itself, so it cannot pass on a wrong or empty directory.
+	 */
 	@Test
-	public void theFlagIsReadOnlyHere() throws Exception
+	public void theFlagIsReadOnlyHere() throws IOException
 	{
-		final java.nio.file.Path src = com.adyen.cockpit.stubs.StubServer.extensionDirectory().resolve("src");
-		try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(src))
+		final Path extension = StubServer.extensionDirectory();
+		final Pattern reader = Pattern.compile("getAdyenTestMode\\b|ADYENTESTMODE");
+		final List<Path> sources = new ArrayList<>();
+		for (final String root : List.of("src", "backoffice/src"))
 		{
-			final java.util.List<String> readers = files.filter(p -> p.toString().endsWith(".java"))
-					.filter(p -> !p.endsWith("CockpitStoreMode.java"))
-					.filter(p -> {
-						try
-						{
-							return java.nio.file.Files.readString(p).contains("getAdyenTestMode()");
-						}
-						catch (final java.io.IOException e)
-						{
-							throw new java.io.UncheckedIOException(e);
-						}
-					})
-					.map(p -> src.relativize(p).toString()).toList();
-			assertTrue("Read adyenTestMode through CockpitStoreMode: " + readers, readers.isEmpty());
+			final Path dir = extension.resolve(root);
+			if (Files.isDirectory(dir))
+			{
+				try (Stream<Path> files = Files.walk(dir))
+				{
+					files.filter(p -> p.toString().endsWith(".java")).forEach(sources::add);
+				}
+			}
 		}
+		assertTrue("The scan did not find CockpitStoreMode.java under " + extension,
+				sources.stream().anyMatch(p -> p.endsWith("CockpitStoreMode.java")));
+		final List<String> readers = new ArrayList<>();
+		for (final Path source : sources)
+		{
+			if (!source.endsWith("CockpitStoreMode.java") && reader.matcher(Files.readString(source)).find())
+			{
+				readers.add(extension.relativize(source).toString());
+			}
+		}
+		assertTrue("Read adyenTestMode through CockpitStoreMode: " + readers, readers.isEmpty());
 	}
 }

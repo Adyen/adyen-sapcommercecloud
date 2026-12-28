@@ -114,7 +114,7 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 		return new StoreSetupView(
 				store.getUid(),
 				StringUtils.defaultIfBlank(store.getName(), store.getUid()),
-				CockpitStoreMode.isTest(store),
+				isTestStore(store),
 				store.getAdyenMerchantAccount(),
 				StringUtils.isNotBlank(store.getAdyenManagementApiKey()),
 				StringUtils.isNotBlank(store.getAdyenAPIKey()),
@@ -487,6 +487,16 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			case NO_KEY -> "this store has no Management API key";
 			case REJECTED -> "Adyen answered " + response.status();
 		};
+	}
+
+	/**
+	 * Whether the store is shown as a test store. Defaults to {@link CockpitStoreMode#isTest}, the reading adyenv6core
+	 * uses; a merchant who overrides it should override the servlet's live-store check and
+	 * {@link ManagementApiClient#endpointFor} the same way.
+	 */
+	protected boolean isTestStore(final BaseStoreModel store)
+	{
+		return CockpitStoreMode.isTest(store);
 	}
 
 	protected String newPassword()
