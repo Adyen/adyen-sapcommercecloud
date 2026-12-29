@@ -166,7 +166,7 @@ public class AdyenCockpitApiServlet extends HttpServlet
 							"Give a reason for this action.", "confirmation.reason", null);
 					return;
 				}
-				// confirmation.storeName is reserved: a follow-up checks it on live stores; not validated here.
+				// confirmation.storeName is checked by the route that needs it (deleting a live store's webhook), not here.
 			}
 			final CockpitResponse result = route.handle(cockpitRequest);
 			final byte[] bytes;

@@ -1,0 +1,60 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/v3/merchants/[^/]+/webhooks"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "itemsTotal": 3,
+      "pagesTotal": 1,
+      "data": [
+        {
+          "id": "WH-STUB-1",
+          "type": "standard",
+          "url": "https://shop.example.com/adyenv6notificationv2/adyen/v6/notification/electronics/json",
+          "description": "SAP Commerce - electronics",
+          "active": true,
+          "hasError": false,
+          "hasPassword": true,
+          "username": "sapcc-electronics",
+          "communicationFormat": "json",
+          "sslVersion": "TLSv1.3",
+          "hmacKeyCheckValue": "stub-check-value",
+          "additionalSettings": {
+            "includeEventCodes": ["AUTHORISATION", "CAPTURE", "RECURRING_CONTRACT"]
+          }
+        },
+        {
+          "id": "WH-STUB-2",
+          "type": "standard",
+          "url": "https://example.recurly.com/webhooks/adyen",
+          "description": "Billing platform",
+          "active": true,
+          "hasError": true,
+          "hasPassword": false,
+          "communicationFormat": "json",
+          "sslVersion": "TLSv1.2"
+        },
+        {
+          "id": "WH-STUB-3",
+          "type": "report-notification",
+          "url": "https://reports.example.com/adyen/reports",
+          "description": "Unrelated",
+          "active": false,
+          "hasError": false,
+          "hasPassword": false,
+          "communicationFormat": "json",
+          "sslVersion": "TLSv1.3",
+          "additionalSettings": {
+            "includeEventCodes": ["REPORT_AVAILABLE"]
+          }
+        }
+      ]
+    }
+  }
+}

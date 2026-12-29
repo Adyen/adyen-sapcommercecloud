@@ -10,7 +10,7 @@ public enum ErrorCode
 	INVALID_REQUEST(400),
 	REASON_REQUIRED(400),
 	CONFIRMATION_REQUIRED(400),
-	/** Reserved: the retyped {@code confirmation.storeName} does not match the store; not thrown yet. */
+	/** The retyped {@code confirmation.storeName} does not match the store (deleting the webhook of a live store). */
 	STORE_NAME_MISMATCH(400),
 	/** No Backoffice session, or an anonymous one; the SPA reads it as an ended session. */
 	UNAUTHENTICATED(401),
@@ -29,8 +29,10 @@ public enum ErrorCode
 	UNKNOWN_STORE(404),
 	OPERATION_IN_PROGRESS(409),
 	/**
-	 * A write based on a stale version of a setting. {@code details.modifiedBy} is the uid of the Backoffice
-	 * user who saved last, {@code details.modifiedAt} an ISO-8601 instant. Not thrown by any route yet.
+	 * A write that collides with an earlier one. Two shapes: a write based on a stale version of a setting, with
+	 * {@code details.modifiedBy} (the uid of the Backoffice user who saved last) and {@code details.modifiedAt}
+	 * (an ISO-8601 instant); and the standard webhook create for a store that already has its webhook, with
+	 * {@code details.webhookId} naming it.
 	 */
 	CONCURRENT_MODIFICATION(409),
 	PAYLOAD_TOO_LARGE(413),

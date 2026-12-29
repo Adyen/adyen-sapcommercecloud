@@ -104,9 +104,32 @@ public class CockpitRouteArchitectureTest
 				assertEquals(route.toString(), false, route.dangerous());
 			}
 		}
-		final List<String> audit = routesOfSpringFile().stream().map(CockpitRoute::auditAction)
-				.filter(a -> a != null).sorted().toList();
+		final List<String> audit = routesOfSpringFile().stream().filter(r -> r.path().startsWith("/setup/"))
+				.map(CockpitRoute::auditAction).filter(a -> a != null).sorted().toList();
 		assertEquals(List.of("setup.management-key.save", "setup.merchant-account.save", "setup.provision"), audit);
+	}
+
+	@Test
+	public void webhookRoutesAreStoreScopedReadOrNotificationsAndTheDangerousOnesAreDisableAndDelete() throws Exception
+	{
+		final List<CockpitRoute> webhooks = routesOfSpringFile().stream().filter(r -> r.path().contains("/webhooks"))
+				.toList();
+
+		assertEquals(Set.of("GET /stores/{storeUid}/webhooks", "POST /stores/{storeUid}/webhooks",
+				"PATCH /stores/{storeUid}/webhooks/{webhookId}", "POST /stores/{storeUid}/webhooks/{webhookId}/disable",
+				"DELETE /stores/{storeUid}/webhooks/{webhookId}"),
+				webhooks.stream().map(CockpitRoute::toString).collect(Collectors.toSet()));
+		for (final CockpitRoute route : webhooks)
+		{
+			assertEquals(route.toString(), "storeUid", route.storeVariable());
+			assertEquals(route.toString(), route.write() ? CockpitPermissions.NOTIFICATIONS : CockpitPermissions.READ,
+					route.permission());
+			assertEquals(route.toString(), route.method() != Method.GET, route.write());
+			assertEquals(route.toString(), route.path().endsWith("/disable") || route.method() == Method.DELETE,
+					route.dangerous());
+		}
+		assertEquals(List.of("webhook.create", "webhook.delete", "webhook.disable", "webhook.update"),
+				webhooks.stream().map(CockpitRoute::auditAction).filter(a -> a != null).sorted().toList());
 	}
 
 	/** The rule check is shown to bite: each deliberately broken route is reported. */

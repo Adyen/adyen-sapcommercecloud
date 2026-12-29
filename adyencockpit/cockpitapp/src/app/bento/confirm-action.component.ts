@@ -143,7 +143,8 @@ export class BConfirmAction {
   );
   protected readonly otherError = computed(() => {
     const error = this.error();
-    return error && !this.isReasonError() && !this.isRetypeError() ? error : null;
+    // A store-name refusal has no field to sit under when the dialog asks no retyping, so it is shown here.
+    return error && !this.isReasonError() && (!this.isRetypeError() || !this.live()) ? error : null;
   });
 
   constructor() {

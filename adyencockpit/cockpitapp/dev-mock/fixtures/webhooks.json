@@ -1,0 +1,63 @@
+{
+  "merchantAccount": "DemoMerchantECOM",
+  "storeWebhookPath": "/adyen/v6/notification/{storeUid}/json",
+  "defaultEventCodes": [
+    "AUTHORISATION", "PENDING", "REFUND", "REFUND_FAILED", "CANCEL_OR_REFUND", "CAPTURE", "CAPTURE_FAILED", "CANCELLATION",
+    "HANDLED_EXTERNALLY", "MANUAL_REVIEW_ACCEPT", "MANUAL_REVIEW_REJECT", "RECURRING_CONTRACT", "REPORT_AVAILABLE", "ORDER_OPENED",
+    "ORDER_CLOSED", "OFFER_CLOSED", "EXPIRE", "CHARGEBACK", "NOTIFICATION_OF_CHARGEBACK", "CHARGEBACK_REVERSED", "SECOND_CHARGEBACK",
+    "REQUEST_FOR_INFORMATION", "PREARBITRATION_WON", "PREARBITRATION_LOST"
+  ],
+  "webhooks": [
+    {
+      "id": "WBHK00000000000000000001",
+      "type": "standard",
+      "url": "https://shop.example.com/adyen/v6/notification/demo-store-connected/json",
+      "description": "SAP Commerce - demo-store-connected",
+      "active": true,
+      "hasError": false,
+      "communicationFormat": "json",
+      "sslVersion": "TLSv1.3",
+      "username": "sapcc-demo-store-connected",
+      "hasPassword": true,
+      "eventCodes": ["AUTHORISATION", "CAPTURE", "REFUND", "RECURRING_CONTRACT", "REPORT_AVAILABLE"],
+      "linkedToStore": true,
+      "deleteRequiresStoreUid": true,
+      "billingPlatform": null,
+      "hmacCheck": "CANNOT_BE_CHECKED"
+    },
+    {
+      "id": "WBHK00000000000000000002",
+      "type": "standard",
+      "url": "https://example.recurly.com/webhooks/adyen",
+      "description": "Recurly",
+      "active": true,
+      "hasError": true,
+      "communicationFormat": "json",
+      "sslVersion": "TLSv1.2",
+      "username": null,
+      "hasPassword": false,
+      "eventCodes": [],
+      "linkedToStore": false,
+      "deleteRequiresStoreUid": false,
+      "billingPlatform": "RECURLY",
+      "hmacCheck": null
+    },
+    {
+      "id": "WBHK00000000000000000003",
+      "type": "report-notification",
+      "url": "https://reports.example.com/adyen",
+      "description": "Reports",
+      "active": false,
+      "hasError": false,
+      "communicationFormat": "json",
+      "sslVersion": "TLSv1.3",
+      "username": null,
+      "hasPassword": false,
+      "eventCodes": ["REPORT_AVAILABLE"],
+      "linkedToStore": false,
+      "deleteRequiresStoreUid": false,
+      "billingPlatform": null,
+      "hmacCheck": null
+    }
+  ]
+}

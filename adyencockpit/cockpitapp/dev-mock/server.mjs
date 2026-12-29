@@ -32,6 +32,9 @@ const merchantAccounts = fixture('merchant-accounts');
 const checkOk = fixture('credential-check-ok');
 const checkRejected = fixture('credential-check-rejected');
 const provisionReport = fixture('provision-report');
+const webhookFixture = fixture('webhooks');
+/** Webhooks per store, in memory; only the connected demo store starts with any. */
+const webhooksByStore = new Map([['demo-store-connected', clone(webhookFixture.webhooks)]]);
 
 class ApiException extends Error {
   constructor(status, code, message, field) {
@@ -57,6 +60,37 @@ function requireStore(uid) {
   }
   return store;
 }
+
+function storeWebhooks(uid) {
+  const store = requireStore(uid);
+  if (!webhooksByStore.has(store.uid)) {
+    webhooksByStore.set(store.uid, []);
+  }
+  return { store, webhooks: webhooksByStore.get(store.uid) };
+}
+
+function findWebhook(webhooks, id) {
+  const webhook = webhooks.find((w) => w.id === id);
+  if (!webhook) {
+    throw new ApiException(404, 'UNKNOWN_WEBHOOK', 'Unknown webhook.');
+  }
+  return webhook;
+}
+
+/** The dangerous routes' own check in the servlet: an object `confirmation` with a non-blank `reason`. */
+function requireConfirmation(body) {
+  const confirmation = body?.confirmation;
+  if (typeof confirmation !== 'object' || confirmation === null || Array.isArray(confirmation)) {
+    throw new ApiException(400, 'CONFIRMATION_REQUIRED', 'Confirm this action to continue.', 'confirmation');
+  }
+  if (typeof confirmation.reason !== 'string' || confirmation.reason.trim() === '') {
+    throw new ApiException(400, 'REASON_REQUIRED', 'Give a reason for this action.', 'confirmation.reason');
+  }
+  return confirmation;
+}
+
+const webhookPath = (uid) => `/adyen/v6/notification/${uid}/json`;
+const isLive = (store) => store.testMode !== true;
 
 function syncBootstrap(store) {
   const entry = bootstrap.stores.find((s) => s.uid === store.uid);
@@ -132,6 +166,82 @@ const routes = [
     Object.assign(store, { hasCheckoutKey: true, hasClientKey: true, hasWebhookCredentials: true, hasHmacKey: true });
     return [200, { report: provisionReport, store }];
   }],
+
+  // Webhooks (AD-991). Paths carry the store uid and webhook id, so these are matched by pattern below.
+  ['GET', /^\/stores\/([^/]+)\/webhooks$/, ({ params }) => {
+    const { store, webhooks } = storeWebhooks(params[0]);
+    return [200, {
+      storeUid: store.uid,
+      merchantAccount: store.merchantAccount ?? webhookFixture.merchantAccount,
+      storeWebhookPath: webhookPath(store.uid),
+      defaultEventCodes: webhookFixture.defaultEventCodes,
+      // The flag in the data says the URL is on the store's path; the real backend also needs the store to be live.
+      webhooks: webhooks.map((w) => ({ ...w, deleteRequiresStoreUid: w.deleteRequiresStoreUid && isLive(store) })),
+    }];
+  }],
+  ['POST', /^\/stores\/([^/]+)\/webhooks$/, ({ params, body }) => {
+    const { store, webhooks } = storeWebhooks(params[0]);
+    const eventCodes = Array.isArray(body?.eventCodes) ? body.eventCodes : webhookFixture.defaultEventCodes;
+    const id = `WBHK${String(Date.now()).padStart(20, '0')}`;
+    const common = { id, active: true, hasError: false, hasPassword: false, username: null, hmacCheck: null, billingPlatform: null, deleteRequiresStoreUid: false, sslVersion: 'TLSv1.3' };
+    if (body?.advanced) {
+      if (body.advanced.acknowledgeUnverified !== true) {
+        throw new ApiException(400, 'INVALID_REQUEST', 'Acknowledge that SAP cannot verify this webhook.', 'advanced.acknowledgeUnverified');
+      }
+      const created = {
+        ...common, type: body.advanced.type, url: body.advanced.url, description: 'Created in the cockpit',
+        communicationFormat: body.advanced.communicationFormat ?? 'json', eventCodes, linkedToStore: false,
+      };
+      webhooks.push(created);
+      return [201, created];
+    }
+    if (typeof body?.notificationBaseUrl !== 'string' || !ORIGIN.test(body.notificationBaseUrl.trim())) {
+      throw new ApiException(400, 'INVALID_REQUEST', 'Give the https address Adyen calls, with no path.', 'notificationBaseUrl');
+    }
+    const existing = webhooks.find((w) => w.linkedToStore);
+    if (existing) {
+      const error = new ApiException(409, 'CONCURRENT_MODIFICATION', `This store already has webhook ${existing.id}.`);
+      error.details = { webhookId: existing.id };
+      throw error;
+    }
+    const created = {
+      ...common, type: 'standard', url: `${body.notificationBaseUrl.trim()}${webhookPath(store.uid)}`, description: `SAP Commerce - ${store.uid}`,
+      communicationFormat: 'json', username: `sapcc-${store.uid}`, hasPassword: true, eventCodes, linkedToStore: true, deleteRequiresStoreUid: true, hmacCheck: 'CANNOT_BE_CHECKED',
+    };
+    webhooks.push(created);
+    return [201, created];
+  }],
+  ['PATCH', /^\/stores\/([^/]+)\/webhooks\/([^/]+)$/, ({ params, body }) => {
+    const { webhooks } = storeWebhooks(params[0]);
+    const webhook = findWebhook(webhooks, params[1]);
+    if (body?.active === false) {
+      throw new ApiException(400, 'INVALID_REQUEST', 'Use disable.', 'active');
+    }
+    if (Array.isArray(body?.eventCodes)) {
+      webhook.eventCodes = body.eventCodes;
+    }
+    if (body?.active === true) {
+      webhook.active = true;
+    }
+    return [200, webhook];
+  }],
+  ['POST', /^\/stores\/([^/]+)\/webhooks\/([^/]+)\/disable$/, ({ params, body }) => {
+    const { webhooks } = storeWebhooks(params[0]);
+    const webhook = findWebhook(webhooks, params[1]);
+    requireConfirmation(body);
+    webhook.active = false;
+    return [200, webhook];
+  }],
+  ['DELETE', /^\/stores\/([^/]+)\/webhooks\/([^/]+)$/, ({ params, body }) => {
+    const { store, webhooks } = storeWebhooks(params[0]);
+    const webhook = findWebhook(webhooks, params[1]);
+    const confirmation = requireConfirmation(body);
+    if (webhook.deleteRequiresStoreUid && isLive(store) && confirmation.storeName !== store.uid) {
+      throw new ApiException(400, 'STORE_NAME_MISMATCH', 'The name does not match this store.', 'confirmation.storeName');
+    }
+    webhooks.splice(webhooks.indexOf(webhook), 1);
+    return [200, { deleted: webhook.id }];
+  }],
 ];
 
 function readBody(request) {
@@ -175,12 +285,20 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://mock');
     // Accept the API both mounted under Backoffice (what the proxy forwards) and bare.
     const path = url.pathname.startsWith(PREFIX) ? url.pathname.slice(PREFIX.length) : url.pathname;
-    const route = routes.find(([method, p]) => method === request.method && p === path);
+    let params = [];
+    const route = routes.find(([method, p]) => {
+      if (method !== request.method) {
+        return false;
+      }
+      const match = p instanceof RegExp ? p.exec(path) : p === path ? [] : null;
+      params = match ? match.slice(1).map(decodeURIComponent) : [];
+      return match !== null;
+    });
     if (!route) {
       throw new ApiException(404, 'UNKNOWN_ENDPOINT', 'Unknown endpoint.');
     }
     let body = null;
-    if (request.method === 'POST') {
+    if (request.method !== 'GET') {
       if (!(request.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
         throw new ApiException(415, 'UNTRUSTED_WRITE', 'Send the request as JSON from the cockpit.');
       }
@@ -191,13 +309,16 @@ const server = createServer(async (request, response) => {
         throw new ApiException(400, 'INVALID_REQUEST', 'The request body is not valid JSON.');
       }
     }
-    const [status, result] = route[2]({ query: url.searchParams, body });
+    const [status, result] = route[2]({ query: url.searchParams, body, params });
     send(response, status, result, correlationId);
   } catch (e) {
     if (e instanceof ApiException) {
       const envelope = { code: e.code, message: e.message, correlationId };
       if (e.field) {
         envelope.field = e.field;
+      }
+      if (e.details) {
+        envelope.details = e.details;
       }
       send(response, e.status, envelope, correlationId);
     } else {
@@ -213,7 +334,7 @@ server.on('error', (e) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Cockpit mock API on http://127.0.0.1:${PORT}${PREFIX}/ (routes: ${routes.map(([m, p]) => `${m} ${p}`).join(', ')})`);
+  console.log(`Cockpit mock API on http://127.0.0.1:${PORT}${PREFIX}/ (routes: ${routes.map(([m, p]) => `${m} ${p instanceof RegExp ? p.source : p}`).join(', ')})`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

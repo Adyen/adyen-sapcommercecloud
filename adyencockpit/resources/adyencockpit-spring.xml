@@ -22,6 +22,17 @@
         <property name="lockService" ref="adyencockpitLockService"/>
     </bean>
 
+    <bean id="adyencockpitAuditService" class="com.adyen.cockpit.audit.LoggingCockpitAuditService"/>
+    <!-- The name a durable audit store replaces. -->
+    <alias name="adyencockpitAuditService" alias="cockpitAuditService"/>
+
+    <bean id="adyencockpitWebhookService" class="com.adyen.cockpit.webhooks.DefaultCockpitWebhookService">
+        <property name="managementApiClient" ref="adyencockpitManagementApiClient"/>
+        <property name="setupService" ref="adyencockpitSetupService"/>
+        <property name="lockService" ref="adyencockpitLockService"/>
+        <property name="configurationService" ref="configurationService"/>
+    </bean>
+
     <bean id="adyencockpitRouteRegistry" class="com.adyen.cockpit.api.DefaultCockpitRouteRegistry"/>
 
     <!-- Which authorities hold each cockpit permission. Redefine this bean to remap them; the default is the
@@ -61,6 +72,25 @@
           parent="adyencockpitSetupRouteParent"/>
     <bean id="adyencockpitSetupProvisionRoute" class="com.adyen.cockpit.setup.routes.SetupProvisionRoute"
           parent="adyencockpitSetupRouteParent"/>
+
+    <bean id="adyencockpitListWebhooksRoute" class="com.adyen.cockpit.webhooks.routes.ListWebhooksRoute"
+          parent="adyencockpitWebhookRouteParent"/>
+    <bean id="adyencockpitCreateWebhookRoute" class="com.adyen.cockpit.webhooks.routes.CreateWebhookRoute"
+          parent="adyencockpitWebhookRouteParent"/>
+    <bean id="adyencockpitUpdateWebhookRoute" class="com.adyen.cockpit.webhooks.routes.UpdateWebhookRoute"
+          parent="adyencockpitWebhookRouteParent"/>
+    <bean id="adyencockpitDisableWebhookRoute" class="com.adyen.cockpit.webhooks.routes.DisableWebhookRoute"
+          parent="adyencockpitWebhookRouteParent"/>
+    <bean id="adyencockpitDeleteWebhookRoute" class="com.adyen.cockpit.webhooks.routes.DeleteWebhookRoute"
+          parent="adyencockpitWebhookRouteParent"/>
+
+    <!-- Shared wiring of the webhook routes; abstract, so it is not a route itself. -->
+    <bean id="adyencockpitWebhookRouteParent" abstract="true">
+        <property name="webhookService" ref="adyencockpitWebhookService"/>
+        <property name="baseStoreService" ref="baseStoreService"/>
+        <property name="userService" ref="userService"/>
+        <property name="auditService" ref="cockpitAuditService"/>
+    </bean>
 
     <!-- Shared wiring of the setup routes; abstract, so it is not a route itself. -->
     <bean id="adyencockpitSetupRouteParent" abstract="true">

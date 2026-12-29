@@ -30,6 +30,7 @@ import com.adyen.cockpit.setup.dto.ProvisionStep;
 import com.adyen.cockpit.setup.dto.SetupRequests;
 import com.adyen.cockpit.setup.dto.SiteView;
 import com.adyen.cockpit.setup.dto.StoreSetupView;
+import com.adyen.cockpit.webhooks.WebhookEventCodes;
 
 import de.hybris.platform.basecommerce.model.site.BaseSiteModel;
 import de.hybris.platform.servicelayer.config.ConfigurationService;
@@ -324,13 +325,9 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 		{
 			return new ProvisionReport(false, steps);
 		}
-		final String webhookId = createWebhook(store, merchantAccount, notificationUrl, steps);
-		if (webhookId == null)
-		{
-			return new ProvisionReport(false, steps);
-		}
-		final boolean hmac = generateHmac(store, merchantAccount, webhookId, steps);
-		return new ProvisionReport(hmac, steps);
+		final StandardWebhook webhook = createStandardWebhook(store, notificationUrl, defaultEventCodes());
+		steps.addAll(webhook.steps());
+		return new ProvisionReport(webhook.hmacSaved(), steps);
 	}
 
 	/**
@@ -369,17 +366,21 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 		return true;
 	}
 
-	private String createWebhook(final BaseStoreModel store, final String merchantAccount, final String url,
-			final List<ProvisionStep> steps)
+	@Override
+	public StandardWebhook createStandardWebhook(final BaseStoreModel store, final String url,
+			final List<String> eventCodes)
 	{
+		final List<ProvisionStep> steps = new ArrayList<>();
+		final String merchantAccount = store.getAdyenMerchantAccount();
 		final String username = "sapcc-" + store.getUid();
 		final String password = newPassword();
+		final List<String> codes = eventCodes == null || eventCodes.isEmpty() ? defaultEventCodes() : eventCodes;
 		final Response created = managementApiClient.post(store, "/merchants/" + merchantAccount + "/webhooks",
-				new WebhookRequest(url, username, password, "SAP Commerce - " + store.getUid()));
+				new WebhookRequest(url, username, password, "SAP Commerce - " + store.getUid(), codes));
 		if (!created.ok())
 		{
 			steps.add(new ProvisionStep(STEP_WEBHOOK, false, "Adyen did not create the webhook (" + describe(created) + ")."));
-			return null;
+			return new StandardWebhook(null, false, created, steps);
 		}
 
 		store.setAdyenNotificationUsername(username);
@@ -387,18 +388,19 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 		modelService.save(store);
 		steps.add(new ProvisionStep(STEP_WEBHOOK, true, "Created a webhook to " + url + "."));
 
-		final String id = (String) created.body().get("id");
-		if (StringUtils.isBlank(id))
+		final String id = StringUtils.trimToNull((String) created.body().get("id"));
+		if (id == null)
 		{
 			// Without the id there is nothing to generate an HMAC key for. Reported as the HMAC step failing,
 			// so the report does not simply end and look finished.
 			steps.add(new ProvisionStep(STEP_HMAC, false,
 					"Adyen did not return the webhook's id, so its HMAC key could not be generated. Generate one in the Customer Area."));
+			return new StandardWebhook(null, false, null, steps);
 		}
-		return StringUtils.trimToNull(id);
+		return generateHmac(store, merchantAccount, id, steps);
 	}
 
-	private boolean generateHmac(final BaseStoreModel store, final String merchantAccount, final String webhookId,
+	protected StandardWebhook generateHmac(final BaseStoreModel store, final String merchantAccount, final String webhookId,
 			final List<ProvisionStep> steps)
 	{
 		final Response created = managementApiClient.post(store,
@@ -409,12 +411,22 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			// A webhook that cannot be verified is worse than none: notifications arrive and are rejected.
 			steps.add(new ProvisionStep(STEP_HMAC, false,
 					"The webhook exists but Adyen returned no HMAC key. Notifications cannot be verified until one is generated."));
-			return false;
+			return new StandardWebhook(webhookId, false, created.ok() ? null : created, steps);
 		}
 		store.setAdyenNotificationHMACKey(hmacKey);
 		modelService.save(store);
 		steps.add(new ProvisionStep(STEP_HMAC, true, "Generated the webhook's HMAC key."));
-		return true;
+		return new StandardWebhook(webhookId, true, null, steps);
+	}
+
+	/**
+	 * The event codes a new standard webhook sends when none are given: what the plugin needs (authorisation
+	 * and modification results, recurring contracts, reports, orders, disputes). Override to change the list.
+	 */
+	@Override
+	public List<String> defaultEventCodes()
+	{
+		return WebhookEventCodes.DEFAULTS;
 	}
 
 	/**
@@ -422,11 +434,14 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	 * body at DEBUG through toString(), and this one carries the webhook's password.
 	 */
 	record WebhookRequest(String type, String communicationFormat, boolean active, String url, String username,
-			String password, String description)
+			String password, String description, Map<String, Object> additionalSettings)
 	{
-		WebhookRequest(final String url, final String username, final String password, final String description)
+		/** With the event codes Adyen is to send, as {@code additionalSettings.includeEventCodes}. */
+		WebhookRequest(final String url, final String username, final String password, final String description,
+				final List<String> eventCodes)
 		{
-			this("standard", "json", true, url, username, password, description);
+			this("standard", "json", true, url, username, password, description,
+					Map.of("includeEventCodes", List.copyOf(eventCodes)));
 		}
 
 		@Override
