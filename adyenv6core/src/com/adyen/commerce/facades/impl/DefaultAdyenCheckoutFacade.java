@@ -337,7 +337,8 @@ public class DefaultAdyenCheckoutFacade implements AdyenCheckoutFacade {
         threeDSAuthorizationService.updateOrderPaymentStatusAndInfo(orderModel, response);
 
         if (!(PaymentDetailsResponse.ResultCodeEnum.AUTHORISED.equals(response.getResultCode())
-                || PaymentDetailsResponse.ResultCodeEnum.RECEIVED.equals(response.getResultCode()))) {
+                || PaymentDetailsResponse.ResultCodeEnum.RECEIVED.equals(response.getResultCode())
+                || PaymentDetailsResponse.ResultCodeEnum.PENDING.equals(response.getResultCode()))) {
             restoreCartFromOrder(orderCode);
         }
 
@@ -1535,7 +1536,8 @@ public class DefaultAdyenCheckoutFacade implements AdyenCheckoutFacade {
             throws AdyenNonAuthorizedPaymentException, InvalidCartException, CalculationException {
 
         if (StringUtils.equals(PaymentResponse.ResultCodeEnum.AUTHORISED.getValue(), resultCode)
-                || StringUtils.equals(PaymentResponse.ResultCodeEnum.RECEIVED.getValue(), resultCode)) {
+                || StringUtils.equals(PaymentResponse.ResultCodeEnum.RECEIVED.getValue(), resultCode)
+                || StringUtils.equals(PaymentResponse.ResultCodeEnum.PENDING.getValue(), resultCode)) {
             OrderModel orderModel = retrievePendingOrder(merchantReference);
             return getOrderConverter().convert(orderModel);
         }

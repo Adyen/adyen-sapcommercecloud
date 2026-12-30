@@ -167,6 +167,16 @@ public class AdyenSummaryCheckoutStepControllerTest {
     }
 
     @Test
+    public void handleRedirectPayload_shouldRedirectToOrderConfirmation_whenPaymentIsPending() throws Exception {
+        mockElementsUsedInTestsForHandleRedirectPayload();
+        when(responseMock.getResultCode()).thenReturn(PaymentDetailsResponse.ResultCodeEnum.PENDING);
+
+        final String result = testObj.handleAdyenResponse(requestMock, redirectModelMock);
+
+        assertThat(result).isEqualTo(REDIRECT_URL_ORDER_CONFIRMATION + ORDER_CODE);
+    }
+
+    @Test
     public void handleRedirectPayload_shouldThrowException_whenRequestNotContainsPayload() throws Exception{
         mockElementsUsedInTestsForHandleRedirectPayload();
         

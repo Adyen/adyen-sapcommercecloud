@@ -1,9 +1,14 @@
 package com.adyen.v6.service;
 
+import static org.junit.Assert.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
@@ -12,13 +17,20 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.InOrder;
 
+import com.adyen.commerce.services.AdyenOrderOwnershipService;
+import com.adyen.model.checkout.PaymentDetailsRequest;
 import com.adyen.model.checkout.PaymentDetailsResponse;
 import com.adyen.v6.event.AdyenPaymentAuthorizedEventPublisher;
+import com.adyen.v6.repository.OrderRepository;
 
 import de.hybris.bootstrap.annotations.UnitTest;
+import de.hybris.platform.commercefacades.order.data.OrderData;
+import de.hybris.platform.core.enums.OrderStatus;
 import de.hybris.platform.core.model.order.AbstractOrderModel;
 import de.hybris.platform.core.model.order.OrderModel;
+import de.hybris.platform.servicelayer.dto.converter.Converter;
 import de.hybris.platform.servicelayer.model.ModelService;
+import de.hybris.platform.servicelayer.session.SessionService;
 
 /**
  * Which 3DS/redirect outcomes announce an authorization. When the announcement actually reaches the
@@ -136,5 +148,66 @@ public class DefaultThreeDSAuthorizationServiceTest
         service.updateOrderPaymentStatusAndInfo(order, response);
 
         verify(order).setStatusInfo("PSP123 - Refused");
+    }
+
+    /**
+     * Pending is no outcome yet: the AUTHORISATION webhook brings it. A transaction would make that webhook look
+     * already processed, and the event would run the order process into an error.
+     */
+    @Test
+    public void aPendingPaymentKeepsTheOrderOpenForTheNotification()
+    {
+        final OrderModel order = mock(OrderModel.class);
+        final PaymentDetailsResponse response = mock(PaymentDetailsResponse.class);
+        when(order.getStatus()).thenReturn(OrderStatus.PAYMENT_PENDING);
+        when(response.getResultCode()).thenReturn(PaymentDetailsResponse.ResultCodeEnum.PENDING);
+
+        service.updateOrderPaymentStatusAndInfo(order, response);
+
+        verify(order, never()).setStatus(any());
+        verify(order).setStatusInfo("Pending");
+        verify(modelService).save(order);
+        verifyNoInteractions(transactionService, businessProcessService, publisher);
+    }
+
+    @Test
+    public void aPendingPaymentDoesNotReopenAnOrderTheNotificationHasDecided()
+    {
+        for (final OrderStatus status : new OrderStatus[] { OrderStatus.PAYMENT_AUTHORIZED,
+                OrderStatus.PAYMENT_NOT_AUTHORIZED, OrderStatus.CANCELLED })
+        {
+            final OrderModel order = mock(OrderModel.class);
+            final PaymentDetailsResponse response = mock(PaymentDetailsResponse.class);
+            when(order.getStatus()).thenReturn(status);
+            when(response.getResultCode()).thenReturn(PaymentDetailsResponse.ResultCodeEnum.PENDING);
+
+            service.updateOrderPaymentStatusAndInfo(order, response);
+
+            verify(order, never()).setStatus(any());
+            verify(order, never()).setStatusInfo(any());
+        }
+    }
+
+    @Test
+    public void aPending3DSResponseReturnsTheOrder() throws Exception
+    {
+        final OrderModel order = mock(OrderModel.class);
+        final OrderData orderData = new OrderData();
+        final PaymentDetailsResponse response = new PaymentDetailsResponse()
+                .resultCode(PaymentDetailsResponse.ResultCodeEnum.PENDING).merchantReference("00060001");
+        final OrderRepository orderRepository = mock(OrderRepository.class);
+        final AdyenOrderOwnershipService ownership = mock(AdyenOrderOwnershipService.class);
+        final Converter<OrderModel, OrderData> orderConverter = mock(Converter.class);
+        when(orderRepository.getOrderModel("00060001")).thenReturn(order);
+        when(ownership.isOrderOfCurrentShopper(order)).thenReturn(true);
+        when(orderConverter.convert(order)).thenReturn(orderData);
+        service = spy(service);
+        service.setSessionService(mock(SessionService.class));
+        service.setOrderRepository(orderRepository);
+        service.setAdyenOrderOwnershipService(ownership);
+        service.setOrderConverter(orderConverter);
+        doReturn(response).when(service).authorize3DSPayment(any());
+
+        assertSame(orderData, service.handle3DSResponse(new PaymentDetailsRequest()));
     }
 }

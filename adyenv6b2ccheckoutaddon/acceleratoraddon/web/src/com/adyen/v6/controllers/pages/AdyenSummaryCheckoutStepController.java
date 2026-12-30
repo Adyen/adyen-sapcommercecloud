@@ -383,7 +383,7 @@ public class AdyenSummaryCheckoutStepController extends AbstractCheckoutStepCont
             PaymentDetailsResponse response = adyenCheckoutFacade.handleRedirectPayload(details);
 
             switch (response.getResultCode()) {
-                case AUTHORISED, RECEIVED:
+                case AUTHORISED, RECEIVED, PENDING:
                     LOGGER.debug("Redirecting to order confirmation");
                     OrderData orderData = orderFacade.getOrderDetailsForCodeWithoutUser(response.getMerchantReference());
                     if (orderData == null) {
