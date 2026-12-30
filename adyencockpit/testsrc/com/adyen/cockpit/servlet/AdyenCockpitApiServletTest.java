@@ -1020,6 +1020,70 @@ public class AdyenCockpitApiServletTest
 		assertEquals(200, storeCall(storeRoute(false), "live", CockpitPermissions.CONFIG_AUTHORITY).getStatus());
 	}
 
+	private TestRoute tokenizationRoute()
+	{
+		return new TestRoute(CockpitRoute.Method.POST, "/stores/{store}/act", CockpitPermissions.SETTINGS_TOKENIZATION, true,
+				false, r -> CockpitResponse.ok(Map.of("done", true)))
+		{
+			{
+				storeVariable("store");
+			}
+		};
+	}
+
+	@Test
+	public void tokenizationOnALiveStoreIsRefusedForAConfiguratorAndNeverReachesTheHandler() throws IOException
+	{
+		final TestRoute route = tokenizationRoute();
+		error(storeCall(route, "live", CockpitPermissions.CONFIG_AUTHORITY), 403, "LIVE_STORE_ADMIN_ONLY");
+		error(storeCall(route, "unset", CockpitPermissions.CONFIG_AUTHORITY), 403, "LIVE_STORE_ADMIN_ONLY");
+		assertEquals(0, route.calls.get());
+	}
+
+	@Test
+	public void tokenizationWriteWithoutAStoreVariableIsRefusedForAConfiguratorAndServedToAnAdministrator() throws IOException
+	{
+		final TestRoute route = new TestRoute(CockpitRoute.Method.POST, "/act", CockpitPermissions.SETTINGS_TOKENIZATION, true,
+				false, r -> CockpitResponse.ok(Map.of("done", true)));
+		signIn(CockpitPermissions.CONFIG_AUTHORITY);
+		error(call(servlet(List.of(route)), post("/act", LIVE_BODY)), 403, "LIVE_STORE_ADMIN_ONLY");
+		assertEquals(0, route.calls.get());
+		signIn(CockpitPermissions.ADMIN_AUTHORITY);
+		assertEquals(200, call(servlet(List.of(route)), post("/act", LIVE_BODY)).getStatus());
+	}
+
+	@Test
+	public void tokenizationReadOnALiveStoreIsServedToAConfigurator() throws IOException
+	{
+		final TestRoute route = new TestRoute(CockpitRoute.Method.GET, "/stores/{store}/act", CockpitPermissions.SETTINGS_TOKENIZATION,
+				false, false, r -> CockpitResponse.ok(Map.of("done", true)))
+		{
+			{
+				storeVariable("store");
+			}
+		};
+		signIn(CockpitPermissions.CONFIG_AUTHORITY);
+		final MockHttpServletResponse response = call(servlet(new DefaultCockpitRouteRegistry(List.of(route)),
+				ServletTestSupport.policy(ServletTestSupport.ALLOWED_ORIGIN), stores(), assignedUser()), get("/stores/live/act"));
+		assertEquals(200, response.getStatus());
+	}
+
+	@Test
+	public void tokenizationOnATestStoreIsServedToAConfigurator() throws IOException
+	{
+		final TestRoute route = tokenizationRoute();
+		assertEquals(200, storeCall(route, "test", CockpitPermissions.CONFIG_AUTHORITY).getStatus());
+		assertEquals(1, route.calls.get());
+	}
+
+	@Test
+	public void tokenizationOnALiveStoreIsServedToAdministrators() throws IOException
+	{
+		final TestRoute route = tokenizationRoute();
+		assertEquals(200, storeCall(route, "live", CockpitPermissions.ADMIN_AUTHORITY).getStatus());
+		assertEquals(200, storeCall(route, "live", ADMIN).getStatus());
+	}
+
 	@Test
 	public void storeWithoutATestModeFlagCountsAsLive() throws IOException
 	{

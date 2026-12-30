@@ -109,6 +109,12 @@ public abstract class AbstractSetupRoute extends AbstractCockpitRoute
 		}
 	}
 
+	/** Every base store, before any limit of the signed-in user is applied. */
+	protected List<BaseStoreModel> allStores()
+	{
+		return baseStoreService.getAllBaseStores();
+	}
+
 	public void setAssignmentService(final CockpitStoreAssignmentService assignmentService)
 	{
 		this.assignmentService = assignmentService;

@@ -77,8 +77,9 @@ public class CockpitGroupsImpexTest
 		}
 	}
 
+	/** Kept so that a merchant restricting the perspective with the widget's access attribute does not lock administrators out. */
 	@Test
-	public void backofficeAdministratorRoleGetsEveryCockpitAuthority() throws Exception
+	public void backofficeAdministratorRoleGetsEveryCockpitAuthorityForAMerchantWhoRestrictsThePerspective() throws Exception
 	{
 		final List<Row> appended = rows("authorities[mode = merge]").stream()
 				.filter(r -> r.uid().equals("backofficeadministratorrole")).toList();
@@ -108,25 +109,14 @@ public class CockpitGroupsImpexTest
 		assertNotNull(CockpitPermissions.defaultMatrix());
 	}
 
-	/** The perspective lists role authorities (what Backoffice compares), never group uids. */
+	/** Every Backoffice user sees the perspective; the API enforces the cockpit permissions. */
 	@Test
-	public void everyAccessValueOfThePerspectiveIsAnAuthorityOfARoleTheImpexCreatesOrAppends() throws Exception
+	public void thePerspectiveWidgetHasNoAccessRestriction() throws Exception
 	{
 		final File classes = new File(CockpitPermissions.class.getProtectionDomain().getCodeSource().getLocation().toURI());
 		final String widgets = Files.readString(
 				new File(new File(classes.getParentFile(), "resources"), "adyencockpit-backoffice-widgets.xml").toPath());
-		final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("access=\"([^\"]*)\"").matcher(widgets);
-		assertTrue("the perspective widget declares access", matcher.find());
-		final java.util.Set<String> access = java.util.Set.of(matcher.group(1).split("\\s*,\\s*"));
-		final java.util.Set<String> created = rows("backOfficeLoginDisabled").stream().map(Row::authorities)
-				.collect(java.util.stream.Collectors.toSet());
-		assertEquals("the four cockpit authorities", 4, access.size());
-		assertEquals(created, access);
-		assertTrue("not group uids", access.stream().noneMatch(a -> a.endsWith("group")));
-		final java.util.Set<String> adminRole = rows("authorities[mode = merge]").stream()
-				.filter(r -> r.uid().equals("backofficeadministratorrole"))
-				.flatMap(r -> java.util.Arrays.stream(r.authorities().split("\\s*,\\s*")))
-				.collect(java.util.stream.Collectors.toSet());
-		assertTrue("administrators keep the perspective", adminRole.containsAll(access));
+		assertTrue("the perspective widget is declared", widgets.contains("id=\"adyencockpit-perspective\""));
+		assertFalse("the perspective widget declares no access", java.util.regex.Pattern.compile("\\saccess=\"").matcher(widgets).find());
 	}
 }

@@ -112,6 +112,12 @@ public class DefaultCockpitRouteRegistry implements CockpitRouteRegistry, Applic
 		return false;
 	}
 
+	/** Passed to the rules; see {@link CockpitRouteRules#setTestStoreOnlyPermissions}. */
+	public void setTestStoreOnlyPermissions(final java.util.Set<String> testStoreOnlyPermissions)
+	{
+		rules.setTestStoreOnlyPermissions(testStoreOnlyPermissions);
+	}
+
 	protected CockpitRouteRules getRules()
 	{
 		return rules;

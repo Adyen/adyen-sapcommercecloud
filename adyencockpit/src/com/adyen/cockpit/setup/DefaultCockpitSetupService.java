@@ -4,6 +4,7 @@ import com.adyen.cockpit.access.CockpitStoreMode;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -96,7 +97,13 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	@Override
 	public List<StoreSetupView> stores()
 	{
-		return baseStoreService.getAllBaseStores().stream()
+		return stores(baseStoreService.getAllBaseStores());
+	}
+
+	@Override
+	public List<StoreSetupView> stores(final Collection<BaseStoreModel> stores)
+	{
+		return stores.stream()
 				.sorted(Comparator.comparing(BaseStoreModel::getUid))
 				.map(this::describe)
 				.toList();

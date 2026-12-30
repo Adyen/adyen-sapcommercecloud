@@ -1,6 +1,5 @@
-import { Injectable, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 
 import { Bootstrap, CockpitApiService } from './cockpit-api.service';
 
@@ -47,13 +46,73 @@ export const CREDENTIALS_REQUIRED_MESSAGE = PERMISSION_REASONS[PERMISSION.creden
 export const ORIGIN_ALLOWLIST_MESSAGE =
   'Changes are blocked until the property adyencockpit.security.allowedOrigins is set on the server.';
 
-/** What the signed-in user may do, as the server reported it. Until it has answered, the user may do nothing. */
+/** For a configurator, whose stores are those an administrator assigned: an empty list is not "no stores exist". */
+export const STORE_NOT_ASSIGNED_TITLE = 'No store is assigned to you';
+export const STORE_NOT_ASSIGNED_DETAILS = 'An administrator can assign a base store to you in Backoffice.';
+
+export const LOADING_MESSAGE = 'Checking what you are allowed to do.';
+export const FAILED_MESSAGE = 'The cockpit could not check what you are allowed to do. Try again.';
+
+/** Where the answer of /bootstrap stands: not here yet, here, or not coming. */
+export type BootstrapStatus = 'loading' | 'ready' | 'failed';
+
+/**
+ * What the signed-in user may do, as the server reported it. Until it has answered, and after it failed to,
+ * the user may do nothing; the two are told apart by {@link status} so that a failed load is not presented as
+ * a missing role.
+ */
 @Injectable({ providedIn: 'root' })
 export class Permissions {
-  private readonly bootstrap = toSignal(
-    inject(CockpitApiService).bootstrap$.pipe(catchError(() => of<Bootstrap | null>(null))),
-    { initialValue: null as Bootstrap | null },
-  );
+  private readonly api = inject(CockpitApiService);
+  private readonly bootstrap = signal<Bootstrap | null>(null);
+  private readonly failure = signal(false);
+  private subscription: Subscription | null = null;
+
+  constructor() {
+    this.listen();
+  }
+
+  readonly status = computed<BootstrapStatus>(() => (this.bootstrap() ? 'ready' : this.failure() ? 'failed' : 'loading'));
+
+  /** The signed-in user, or null until the bootstrap has answered. */
+  readonly user = computed(() => this.bootstrap()?.user ?? null);
+
+  /** Limited to assigned stores: an empty list of stores then means none is assigned, not that none exist. */
+  readonly storeLimited = computed(() => this.bootstrap()?.storeLimited === true);
+
+  /** Whether Adyen is connected on at least one store; null while unknown (not answered yet, or an older server). */
+  readonly connected = computed<boolean | null>(() => this.bootstrap()?.connected ?? null);
+
+  /**
+   * The server answered and the user holds no cockpit permission at all. An administrator holds every permission
+   * and a server that sends no list says nothing, so neither counts.
+   */
+  readonly noCockpitRole = computed(() => {
+    const state = this.bootstrap();
+    return !!state && state.admin !== true && Array.isArray(state.permissions) && state.permissions.length === 0;
+  });
+
+  /** Asks the server again, for the retry of a failed load; permissions are none until the answer arrives. */
+  reload(): void {
+    this.api.reload();
+    this.listen();
+  }
+
+  private listen(): void {
+    this.subscription?.unsubscribe();
+    this.bootstrap.set(null);
+    this.failure.set(false);
+    this.subscription = this.api.bootstrap$.subscribe({
+      next: (state) => {
+        this.failure.set(false);
+        this.bootstrap.set(state);
+      },
+      error: () => {
+        this.bootstrap.set(null);
+        this.failure.set(true);
+      },
+    });
+  }
 
   /** An administrator holds every permission, which the server also grants; a missing list holds none. */
   can(permission: string): boolean {
@@ -69,6 +128,13 @@ export class Permissions {
 
   /** Why a write that needs `permission` is unavailable, or null when it is allowed. */
   writeBlockedReason(permission: string): string | null {
+    const status = this.status();
+    if (status === 'loading') {
+      return LOADING_MESSAGE;
+    }
+    if (status === 'failed') {
+      return FAILED_MESSAGE;
+    }
     if (!this.can(permission)) {
       return PERMISSION_REASONS[permission] ?? FALLBACK_REASON;
     }

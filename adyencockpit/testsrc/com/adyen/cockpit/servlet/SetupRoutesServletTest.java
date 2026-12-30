@@ -143,8 +143,8 @@ public class SetupRoutesServletTest
 		final MockHttpServletResponse response = call(servlet, get("/bootstrap"));
 
 		assertEquals(200, response.getStatus());
-		assertEquals(json("{\"user\":\"admin\",\"admin\":true,\"cockpitAdmin\":true,\"permissions\":" + ALL_PERMISSIONS
-				+ ",\"security\":{\"originAllowlistConfigured\":true},\"stores\":[{\"uid\":\"us\",\"configured\":true},"
+		assertEquals(json("{\"user\":\"admin\",\"admin\":true,\"cockpitAdmin\":true,\"storeLimited\":false,\"permissions\":" + ALL_PERMISSIONS
+				+ ",\"connected\":true,\"security\":{\"originAllowlistConfigured\":true},\"stores\":[{\"uid\":\"us\",\"configured\":true},"
 				+ "{\"uid\":\"eu\",\"configured\":false}]}"), json(response));
 	}
 
@@ -160,8 +160,8 @@ public class SetupRoutesServletTest
 		final MockHttpServletResponse response = call(servlet, get("/bootstrap"));
 
 		assertEquals(200, response.getStatus());
-		assertEquals(json("{\"user\":\"support\",\"admin\":false,\"cockpitAdmin\":false,\"permissions\":[],"
-				+ "\"security\":{\"originAllowlistConfigured\":true},\"stores\":[]}"), json(response));
+		assertEquals(json("{\"user\":\"support\",\"admin\":false,\"cockpitAdmin\":false,\"storeLimited\":false,\"permissions\":[],"
+				+ "\"connected\":false,\"security\":{\"originAllowlistConfigured\":true},\"stores\":[]}"), json(response));
 	}
 
 	@Test
@@ -180,9 +180,9 @@ public class SetupRoutesServletTest
 
 		final MockHttpServletResponse response = call(ServletTestSupport.servlet(List.of(bootstrap)), get("/bootstrap"));
 
-		assertEquals(json("{\"user\":\"viewer\",\"admin\":false,\"cockpitAdmin\":false,"
+		assertEquals(json("{\"user\":\"viewer\",\"admin\":false,\"cockpitAdmin\":false,\"storeLimited\":false,"
 				+ "\"permissions\":[\"adyencockpit.audit\",\"adyencockpit.read\"],"
-				+ "\"security\":{\"originAllowlistConfigured\":false},\"stores\":[]}"), json(response));
+				+ "\"connected\":false,\"security\":{\"originAllowlistConfigured\":false},\"stores\":[]}"), json(response));
 	}
 
 	@Test
@@ -210,6 +210,70 @@ public class SetupRoutesServletTest
 		final MockHttpServletResponse response = call(ServletTestSupport.servlet(List.of(bootstrap)), get("/bootstrap"));
 
 		assertEquals(json("[{\"uid\":\"us\",\"configured\":true}]"), json(response).get("stores"));
+	}
+
+	@Test
+	public void bootstrapListsNoStoreForAUserInNoCockpitGroup() throws IOException
+	{
+		signIn("ROLE_EMPLOYEEGROUP");
+		final BaseStoreModel any = mock(BaseStoreModel.class);
+		when(any.getUid()).thenReturn("us");
+		when(any.getAdyenManagementApiKey()).thenReturn("key");
+		final UserModel user = mock(UserModel.class);
+		when(user.getUid()).thenReturn("employee");
+		when(users.getCurrentUser()).thenReturn(user);
+		when(stores.getAllBaseStores()).thenReturn(List.of(any));
+
+		final MockHttpServletResponse response = call(servlet, get("/bootstrap"));
+
+		assertEquals(200, response.getStatus());
+		assertEquals(json("[]"), json(response).get("stores"));
+	}
+
+	@Test
+	public void bootstrapTellsAUserInNoCockpitGroupThatAdyenIsConnected() throws IOException
+	{
+		signIn("ROLE_EMPLOYEEGROUP");
+		final BaseStoreModel withKey = mock(BaseStoreModel.class);
+		when(withKey.getUid()).thenReturn("us");
+		when(withKey.getAdyenManagementApiKey()).thenReturn("key");
+		final UserModel user = mock(UserModel.class);
+		when(user.getUid()).thenReturn("employee");
+		when(users.getCurrentUser()).thenReturn(user);
+		when(stores.getAllBaseStores()).thenReturn(List.of(withKey));
+
+		final com.fasterxml.jackson.databind.JsonNode body = json(call(servlet, get("/bootstrap")));
+
+		assertEquals(json("true"), body.get("connected"));
+		assertEquals(json("[]"), body.get("stores"));
+		assertEquals(json("[]"), body.get("permissions"));
+	}
+
+	@Test
+	public void bootstrapTellsAUserInNoCockpitGroupThatAdyenIsNotConnectedWhenNoStoreHasAKey() throws IOException
+	{
+		signIn("ROLE_EMPLOYEEGROUP");
+		final BaseStoreModel blank = mock(BaseStoreModel.class);
+		when(blank.getUid()).thenReturn("us");
+		when(blank.getAdyenManagementApiKey()).thenReturn(" ");
+		final UserModel user = mock(UserModel.class);
+		when(user.getUid()).thenReturn("employee");
+		when(users.getCurrentUser()).thenReturn(user);
+		when(stores.getAllBaseStores()).thenReturn(List.of(blank));
+
+		assertEquals(json("false"), json(call(servlet, get("/bootstrap"))).get("connected"));
+	}
+
+	@Test
+	public void bootstrapFlagsAConfiguratorAsStoreLimited() throws IOException
+	{
+		signIn(com.adyen.cockpit.api.CockpitPermissions.CONFIG_AUTHORITY);
+		final UserModel user = ServletTestSupport.userWithStores();
+		when(user.getUid()).thenReturn("configurator");
+		when(users.getCurrentUser()).thenReturn(user);
+		when(stores.getAllBaseStores()).thenReturn(List.of());
+
+		assertEquals(json("true"), json(call(servlet, get("/bootstrap"))).get("storeLimited"));
 	}
 
 	@Test
@@ -247,7 +311,8 @@ public class SetupRoutesServletTest
 	{
 		signIn(ADMIN);
 		when(setup.notificationPath("{site}")).thenReturn("/adyen/v6/notification/{site}/json");
-		when(setup.stores()).thenReturn(List.of(view()));
+		when(stores.getAllBaseStores()).thenReturn(List.of(store));
+		when(setup.stores(List.of(store))).thenReturn(List.of(view()));
 
 		final MockHttpServletResponse response = call(servlet, get("/setup/stores"));
 
@@ -264,7 +329,7 @@ public class SetupRoutesServletTest
 		signIn("ROLE_CUSTOMERMANAGERGROUP");
 		assertRefusal(call(servlet, get("/setup/stores")), 403, "PERMISSION_DENIED",
 				"You do not have permission to do this.");
-		verify(setup, never()).stores();
+		verify(setup, never()).stores(any());
 	}
 
 	// ---- Store assignment on the setup reads
@@ -311,13 +376,43 @@ public class SetupRoutesServletTest
 	{
 		final StoreSetupView us = view();
 		final StoreSetupView eu = new StoreSetupView("eu", "EU store", true, null, false, false, false, false, false, List.of());
-		when(setup.stores()).thenReturn(List.of(us, eu));
 		signInAsConfiguratorOfUs();
+		final BaseStoreModel euStore = stores.getBaseStoreForUid("eu");
+		when(stores.getAllBaseStores()).thenReturn(List.of(store, euStore));
+		when(setup.stores(any())).thenAnswer(invocation ->
+		{
+			final java.util.Collection<BaseStoreModel> asked = invocation.getArgument(0);
+			return asked.size() == 2 ? List.of(us, eu) : List.of(us);
+		});
 		final List<String> listed = new java.util.ArrayList<>();
 		json(call(servlet, get("/setup/stores"))).get("stores").forEach(n -> listed.add(n.get("uid").asText()));
 		assertEquals(List.of("us"), listed);
 		signIn(ADMIN);
 		assertEquals(2, json(call(servlet, get("/setup/stores"))).get("stores").size());
+	}
+
+	@Test
+	public void setupStoresNeverDescribesAStoreTheConfiguratorCannotSee() throws IOException
+	{
+		signInAsConfiguratorOfUs();
+		final BaseStoreModel euStore = stores.getBaseStoreForUid("eu");
+		// The unassigned store cannot be described: its data is unreadable.
+		when(euStore.getCmsSites()).thenThrow(new IllegalStateException("cannot read the secrets of eu"));
+		when(stores.getAllBaseStores()).thenReturn(List.of(store, euStore));
+		final com.adyen.cockpit.setup.DefaultCockpitSetupService realSetup = new com.adyen.cockpit.setup.DefaultCockpitSetupService();
+		realSetup.setBaseStoreService(stores);
+		setup = mock(CockpitSetupService.class, org.mockito.Mockito.withSettings().defaultAnswer(invocation ->
+				invocation.getMethod().getName().equals("stores") ? invocation.getMethod().invoke(realSetup, invocation.getArguments())
+						: null));
+		servlet = ServletTestSupport.servlet(List.of(wire(new SetupStoresRoute())));
+
+		final MockHttpServletResponse response = call(servlet, get("/setup/stores"));
+
+		assertEquals(response.getContentAsString(), 200, response.getStatus());
+		final List<String> listed = new java.util.ArrayList<>();
+		json(response).get("stores").forEach(n -> listed.add(n.get("uid").asText()));
+		assertEquals(List.of("us"), listed);
+		verify(euStore, never()).getCmsSites();
 	}
 
 	// ---- GET /setup/merchant-accounts
@@ -576,7 +671,7 @@ public class SetupRoutesServletTest
 	public void unexpectedFailureInASetupServiceAnswers500WithoutItsText() throws IOException
 	{
 		signIn(ADMIN);
-		when(setup.stores()).thenThrow(new IllegalStateException("secret key leaked"));
+		when(setup.stores(any())).thenThrow(new IllegalStateException("secret key leaked"));
 		final MockHttpServletResponse response = call(servlet, get("/setup/stores"));
 		assertRefusal(response, 500, "INTERNAL_ERROR", "The request could not be completed.");
 		assertFalse(response.getContentAsString().contains("secret"));

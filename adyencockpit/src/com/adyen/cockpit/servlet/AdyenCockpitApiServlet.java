@@ -119,6 +119,13 @@ public class AdyenCockpitApiServlet extends HttpServlet
 				// The limit holds for every write route, whether or not the handler reads the body.
 				cockpitRequest.checkBodySize();
 			}
+			if (route.write() && route.storeVariable() == null && access().isTestStoreOnlyForLimitedUser(route.permission()))
+			{
+				// Without a store the servlet cannot tell a live store from a test one, so it refuses (fail closed).
+				fail(request, response, path, correlationId, ErrorCode.LIVE_STORE_ADMIN_ONLY,
+						"Your role may change this setting on a test store only.", null, null);
+				return;
+			}
 			if (route.storeVariable() != null)
 			{
 				final BaseStoreModel store = findStore(match.get().pathVariables().get(route.storeVariable()));
@@ -140,6 +147,12 @@ public class AdyenCockpitApiServlet extends HttpServlet
 				{
 					fail(request, response, path, correlationId, ErrorCode.STORE_NOT_ASSIGNED,
 							"This store is not assigned to you.", route.storeVariable(), null);
+					return;
+				}
+				if (route.write() && !isTestStore(store) && access().isTestStoreOnlyForLimitedUser(route.permission()))
+				{
+					fail(request, response, path, correlationId, ErrorCode.LIVE_STORE_ADMIN_ONLY,
+							"Your role may change this setting on a test store only.", null, null);
 					return;
 				}
 				if (route.dangerous() && !isTestStore(store) && !access().isCockpitAdmin())
