@@ -40,6 +40,7 @@ import org.springframework.util.Assert;
 import java.math.BigDecimal;
 import java.util.*;
 
+import static com.adyen.v6.constants.Adyenv6coreConstants.AFFIRM;
 import static com.adyen.v6.constants.Adyenv6coreConstants.PAYMENT_METHOD_CC;
 import static com.adyen.v6.constants.Adyenv6coreConstants.PAYMENT_METHOD_ONECLICK;
 
@@ -140,6 +141,7 @@ public class AdyenCaptureCommand implements CaptureCommand {
 
         List<String> supportedPaymentMethods = new ArrayList<String>();
         supportedPaymentMethods.add(PAYMENT_METHOD_CC);
+        supportedPaymentMethods.add(AFFIRM);
 
         supportedPaymentMethods.addAll(Arrays.stream(CardDetails.TypeEnum.values()).map(CardDetails.TypeEnum::getValue).toList());
         supportedPaymentMethods.addAll(Arrays.stream(PayPalDetails.TypeEnum.values()).map(PayPalDetails.TypeEnum::getValue).toList());
