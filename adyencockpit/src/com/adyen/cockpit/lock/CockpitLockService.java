@@ -24,6 +24,8 @@ public interface CockpitLockService
 	final class Operations
 	{
 		public static final String SETUP = "setup";
+		/** Changes to a store's Adyen webhooks other than creating the standard one, which shares {@link #SETUP}. */
+		public static final String WEBHOOKS = "webhooks";
 
 		private Operations()
 		{

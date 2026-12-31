@@ -473,7 +473,8 @@ public class DefaultCockpitSetupServiceTest
 	public void theWebhookRequestCarriesEveryFieldAdyenExpects()
 	{
 		final Map<String, Object> wire = asJson(new DefaultCockpitSetupService.WebhookRequest(
-				"https://shop.example.com/hook", "sapcc-electronics", "s3cret", "SAP Commerce - electronics"));
+				"https://shop.example.com/hook", "sapcc-electronics", "s3cret", "SAP Commerce - electronics",
+				List.of("AUTHORISATION")));
 
 		assertEquals("standard", wire.get("type"));
 		assertEquals("json", wire.get("communicationFormat"));
@@ -482,7 +483,53 @@ public class DefaultCockpitSetupServiceTest
 		assertEquals("sapcc-electronics", wire.get("username"));
 		assertEquals("s3cret", wire.get("password"));
 		assertEquals("SAP Commerce - electronics", wire.get("description"));
-		assertEquals(7, wire.size());
+		assertEquals(8, wire.size());
+	}
+
+	/** The standard store webhook asks Adyen for the default codes, under the name Adyen reads them from. */
+	@Test
+	@SuppressWarnings("unchecked")
+	public void theWebhookRequestCarriesTheEventCodesAsIncludeEventCodes()
+	{
+		final Map<String, Object> wire = asJson(new DefaultCockpitSetupService.WebhookRequest(
+				"https://shop.example.com/hook", "sapcc-electronics", "s3cret", "d", List.of("AUTHORISATION", "CAPTURE")));
+
+		assertEquals(8, wire.size());
+		assertEquals(Map.of("includeEventCodes", List.of("AUTHORISATION", "CAPTURE")), wire.get("additionalSettings"));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	public void provisioningSendsTheDefaultEventCodesIncludingRecurringContractChargebacksAndReports()
+	{
+		readyToProvision();
+		adyen.answer("POST /merchants/REPLYAccount_A/apiCredentials", Map.of("apiKey", "k", "username", "u"));
+		adyen.answer("POST /merchants/REPLYAccount_A/webhooks", Map.of("id", "WBHK1"));
+		adyen.answer("POST /merchants/REPLYAccount_A/webhooks/WBHK1/generateHmac", Map.of("hmacKey", "H"));
+
+		service.provision(store, request("https://shop.example.com", "electronics", null));
+
+		final Map<String, Object> webhook = asJson(adyen.bodies.get(1));
+		final List<String> codes = (List<String>) ((Map<String, Object>) webhook.get("additionalSettings")).get("includeEventCodes");
+		assertEquals(com.adyen.cockpit.webhooks.WebhookEventCodes.DEFAULTS, codes);
+		assertTrue(codes.containsAll(List.of("RECURRING_CONTRACT", "REPORT_AVAILABLE", "CHARGEBACK", "CHARGEBACK_REVERSED")));
+	}
+
+	@Test
+	public void theStandardWebhookPathCreatesTheWebhookAndSavesUsernamePasswordAndKey()
+	{
+		readyToProvision();
+		adyen.answer("POST /merchants/REPLYAccount_A/webhooks", Map.of("id", "WBHK1"));
+		adyen.answer("POST /merchants/REPLYAccount_A/webhooks/WBHK1/generateHmac", Map.of("hmacKey", "HMAC"));
+
+		final CockpitSetupService.StandardWebhook created = service.createStandardWebhook(store,
+				"https://shop.example.com/hook", List.of("AUTHORISATION"));
+
+		assertEquals("WBHK1", created.webhookId());
+		assertTrue(created.hmacSaved());
+		verify(store).setAdyenNotificationUsername("sapcc-electronics");
+		verify(store).setAdyenNotificationPassword("generated-password");
+		verify(store).setAdyenNotificationHMACKey("HMAC");
 	}
 
 	/** RestTemplate logs a request body at DEBUG through toString(). */
@@ -490,7 +537,7 @@ public class DefaultCockpitSetupServiceTest
 	public void theWebhookPasswordNeverAppearsInTheRequestsTextForm()
 	{
 		final String text = new DefaultCockpitSetupService.WebhookRequest(
-				"https://shop.example.com/hook", "sapcc-electronics", "s3cret", "d").toString();
+				"https://shop.example.com/hook", "sapcc-electronics", "s3cret", "d", List.of("AUTHORISATION")).toString();
 		assertFalse(text.contains("s3cret"));
 	}
 

@@ -4,9 +4,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import com.adyen.cockpit.setup.ManagementApiClient.Response;
 import com.adyen.cockpit.setup.dto.CredentialCheck;
 import com.adyen.cockpit.setup.dto.MerchantAccounts;
 import com.adyen.cockpit.setup.dto.ProvisionReport;
+import com.adyen.cockpit.setup.dto.ProvisionStep;
 import com.adyen.cockpit.setup.dto.SetupRequests;
 import com.adyen.cockpit.setup.dto.StoreSetupView;
 
@@ -48,4 +50,27 @@ public interface CockpitSetupService
 	Optional<String> provisionProblem(BaseStoreModel store, SetupRequests.Provision request);
 
 	ProvisionReport provision(BaseStoreModel store, SetupRequests.Provision request);
+
+	/**
+	 * What creating the standard store webhook produced.
+	 *
+	 * @param webhookId the new webhook's id; null when Adyen created none or returned no id
+	 * @param hmacSaved true when the HMAC key was generated and saved to the store
+	 * @param failure   the Adyen answer that failed, or null when no call failed (an answer without an id)
+	 * @param steps     what happened, in the words the provisioning report uses
+	 */
+	record StandardWebhook(String webhookId, boolean hmacSaved, Response failure, List<ProvisionStep> steps)
+	{
+	}
+
+	/** The event codes a new standard store webhook asks for when none are chosen; the one source of the list. */
+	List<String> defaultEventCodes();
+
+	/**
+	 * The one path that creates the standard store webhook: type standard, JSON, active, the given URL, the
+	 * username {@code sapcc-<store uid>} and a new password, which are saved to the store, then an HMAC key,
+	 * which is saved too. The caller holds the store's lock. {@code eventCodes} null or empty means the default
+	 * list.
+	 */
+	StandardWebhook createStandardWebhook(BaseStoreModel store, String url, List<String> eventCodes);
 }

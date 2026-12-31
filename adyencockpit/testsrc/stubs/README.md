@@ -73,6 +73,25 @@ header value and has `priority: 1`, so it wins over the success mapping (`priori
 is applied by matching it as a virtual request header, which is also how a real WireMock would see a client
 that sends `X-Stub-Profile`.
 
+## Webhook mappings (AD-991)
+
+The webhook management tests (`testsrc/com/adyen/cockpit/webhooks/`) use these mappings of `management/mappings`.
+The stub keeps no state and ignores the query string, so a test that needs a webhook to change between two
+reads (saved event codes) or a second page of the list uses a fake client instead and says so.
+
+| File                     | Answers                                                                                              |
+|--------------------------|------------------------------------------------------------------------------------------------------|
+| `webhooks-list.json`     | `GET /merchants/{id}/webhooks`: one page (`pagesTotal` 1) with the store's own webhook (`WH-STUB-1`, with `additionalSettings.includeEventCodes` and a `hmacKeyCheckValue`), a webhook to a Recurly host (`WH-STUB-2`) and an unrelated report webhook (`WH-STUB-3`). |
+| `webhooks-get.json`      | `GET /merchants/{id}/webhooks/{webhookId}`: the store's own webhook, whatever the id.                |
+| `webhooks-delete.json`   | `DELETE /merchants/{id}/webhooks/{webhookId}`: 204, no body.                                         |
+| `webhooks-create.json`, `webhooks-generate-hmac.json`, `webhooks-patch.json` | Reused as they are for create, `generateHmac` and the patch of disable and edit. |
+
+All hosts are `example.com` names; the passwords and keys the tests generate are random strings that must not
+appear in a response or a log line
+(`CockpitWebhookStubTest#theGeneratedPasswordAndHmacKeyAppearInNoResponseAndNoLogLine`). The log4j capture
+needs log4j-core as the backend, so the standalone runner skips it and checks only the response bodies and the
+HTTP client's own lines; under `ant unittests` the capture runs too.
+
 ## What the Management API contract tests pin
 
 `ManagementApiStubContractTest` builds the client with the production constructor (so the production

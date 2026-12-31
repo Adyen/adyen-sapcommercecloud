@@ -106,6 +106,7 @@ export class AppComponent {
       items: [
         { label: 'Overview', icon: 'home', path: '/' },
         { label: 'Connect Adyen', icon: 'key', path: '/setup', requires: PERMISSION.credentials },
+        { label: 'Webhooks', icon: 'webhook', path: '/webhooks', requires: PERMISSION.read },
       ],
     },
     { title: 'Design system', items: [{ label: 'Components', icon: 'grid', path: '/components' }] },
