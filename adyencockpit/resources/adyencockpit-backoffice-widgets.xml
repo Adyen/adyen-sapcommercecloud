@@ -3,7 +3,11 @@
          xsi:noNamespaceSchemaLocation="http://www.hybris.com/schema/cockpitng/widgets.xsd">
 
     <!-- One entry in the perspective slot is all a cockpit is. The widget itself only carries the
-         frame; everything the merchant sees is the SPA served from the web fragment. -->
+         frame; everything the merchant sees is the SPA served from the web fragment.
+         The perspective carries no access restriction, so every Backoffice user sees it. What a user may do in it is
+         decided by the API, which checks the cockpit permissions on every call; a user without a cockpit role gets a
+         screen that says so. Changing this needs a Backoffice configuration reset to take effect on an existing
+         system. -->
     <widget-extension widgetId="backofficeMainSlot">
         <widget id="adyencockpit-perspective"
                 widgetDefinitionId="com.adyen.cockpit.widgets.adyencockpit"

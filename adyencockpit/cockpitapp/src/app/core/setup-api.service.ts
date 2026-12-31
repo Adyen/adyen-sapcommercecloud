@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of, throwError } from 'rxjs';
 
 import { ApiError } from './api-error';
-import { SESSION_ENDED_MESSAGE, isSessionEnded } from './api-error-handling';
+import { ACCESS_ERROR_MESSAGES, SESSION_ENDED_MESSAGE, isSessionEnded } from './api-error-handling';
 import {
   CredentialCheck,
   MerchantAccounts,
@@ -88,6 +88,10 @@ function serverMessage(err: HttpErrorResponse): string | null {
 /** A message a merchant can act on, from whatever the request failed with. */
 export function describeFailure(err: unknown): string {
   if (err instanceof HttpErrorResponse) {
+    const code = (err.error as Partial<ApiError> | null)?.code;
+    if (typeof code === 'string' && ACCESS_ERROR_MESSAGES[code]) {
+      return ACCESS_ERROR_MESSAGES[code];
+    }
     const message = serverMessage(err);
     if (message) {
       return message;

@@ -5,17 +5,26 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { catchError, map, of } from 'rxjs';
 
 import { BAlert, BButton, BCard, BPageHeader, BSelect, BSelectOption, BTag } from '../../bento';
-import { CockpitApiService } from '../../core/cockpit-api.service';
+import {
+  CREDENTIALS_REQUIRED_MESSAGE,
+  FAILED_MESSAGE,
+  LOADING_MESSAGE,
+  PERMISSION,
+  Permissions,
+  STORE_NOT_ASSIGNED_DETAILS,
+  STORE_NOT_ASSIGNED_TITLE,
+} from '../../core/permissions';
 import { SetupApiService, describeFailure } from '../../core/setup-api.service';
 import { SetupStores, StoreSetupView, isConnected } from '../../core/setup.types';
+import { AllowlistWarning } from '../write-blocked.component';
 import { ManagementKeyStep } from './management-key.step';
 import { MerchantAccountStep } from './merchant-account.step';
 import { Readiness } from './readiness.component';
@@ -36,7 +45,7 @@ const NEXT: Record<StepId, string> = {
  */
 @Component({
   selector: 'adyen-setup-page',
-  imports: [FormsModule, BAlert, BButton, BCard, BPageHeader, BSelect, BTag, ManagementKeyStep, MerchantAccountStep, Readiness, StorefrontStep],
+  imports: [FormsModule, BAlert, BButton, BCard, BPageHeader, BSelect, BTag, AllowlistWarning, ManagementKeyStep, MerchantAccountStep, Readiness, StorefrontStep],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'b-page', style: 'display: block;' },
   styles: [`
@@ -54,13 +63,30 @@ const NEXT: Record<StepId, string> = {
 
     <div class="announcer" aria-live="polite">{{ announcement() }}</div>
 
-    @if (admin() === false) {
-      <b-alert variant="warning" title="An administrator has to do this">
-        Connecting a store to Adyen writes credentials into its configuration, so it needs a member of admingroup.
-      </b-alert>
-    } @else if (loadError(); as message) {
+    <adyen-allowlist-warning />
+
+    @switch (permissions.status()) {
+      @case ('loading') {
+        <p class="b-typography b-typography--body b-typography--secondary" role="status">{{ loadingMessage }}</p>
+      }
+      @case ('failed') {
+        <b-alert variant="warning" title="Your permissions could not be checked" style="margin-bottom: var(--b-spacer-070);">
+          {{ failedMessage }}
+          <div bAlertActions><button bButton type="button" variant="secondary" [condensed]="true" (click)="retry()">Try again</button></div>
+        </b-alert>
+      }
+      @default {
+        @if (!canChange()) {
+          <b-alert variant="highlight" title="You can look, not change" style="margin-bottom: var(--b-spacer-070);">
+            {{ credentialsRequired }}
+          </b-alert>
+        }
+      }
+    }
+
+    @if (loadError(); as message) {
       <b-alert variant="critical" title="The setup could not be loaded">{{ message }}
-        <div bAlertActions><button bButton type="button" variant="secondary" [condensed]="true" (click)="reload(null)">Try again</button></div>
+        <div bAlertActions><button bButton type="button" variant="secondary" [condensed]="true" (click)="retry()">Try again</button></div>
       </b-alert>
     } @else if (store(); as current) {
       <div class="toolbar">
@@ -76,7 +102,7 @@ const NEXT: Record<StepId, string> = {
       @if (refreshError(); as message) {
         <b-alert variant="warning" title="What is shown may be out of date" style="margin-bottom: var(--b-spacer-070);">
           {{ message }}
-          <div bAlertActions><button bButton type="button" variant="secondary" [condensed]="true" (click)="reload(null)">Refresh</button></div>
+          <div bAlertActions><button bButton type="button" variant="secondary" [condensed]="true" (click)="retry()">Refresh</button></div>
         </b-alert>
       }
 
@@ -105,7 +131,11 @@ const NEXT: Record<StepId, string> = {
         <adyen-readiness [store]="current" />
       </section>
     } @else if (data()) {
-      <b-alert variant="highlight" title="No base stores">Create a base store in Backoffice to connect it to Adyen.</b-alert>
+      @if (permissions.storeLimited()) {
+        <b-alert variant="highlight" [title]="storeNotAssignedTitle">{{ storeNotAssignedDetails }}</b-alert>
+      } @else {
+        <b-alert variant="highlight" title="No base stores">Create a base store in Backoffice to connect it to Adyen.</b-alert>
+      }
     } @else {
       <p class="b-typography b-typography--body b-typography--secondary" role="status">Loading…</p>
     }
@@ -116,17 +146,16 @@ export class SetupPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
-  private readonly bootstrap = toSignal(
-    inject(CockpitApiService).bootstrap$.pipe(
-      map((b) => ({ user: b.user, admin: b.admin as boolean | null })),
-      catchError(() => of({ user: null, admin: null })),
-    ),
-    { initialValue: { user: null, admin: null } },
-  );
-
-  protected readonly admin = computed(() => this.bootstrap().admin);
+  protected readonly permissions = inject(Permissions);
+  protected readonly credentialsRequired = CREDENTIALS_REQUIRED_MESSAGE;
+  protected readonly loadingMessage = LOADING_MESSAGE;
+  protected readonly failedMessage = FAILED_MESSAGE;
+  protected readonly storeNotAssignedTitle = STORE_NOT_ASSIGNED_TITLE;
+  protected readonly storeNotAssignedDetails = STORE_NOT_ASSIGNED_DETAILS;
+  /** Until the server has answered nothing may be changed, so the notice also shows while loading. */
+  protected readonly canChange = computed(() => this.permissions.can(PERMISSION.credentials));
   protected readonly greeting = computed(() => {
-    const user = this.bootstrap().user;
+    const user = this.permissions.user();
     return user ? `Welcome, ${user}!` : 'Connect Adyen';
   });
 
@@ -153,8 +182,17 @@ export class SetupPage {
     return !!store && isConnected(store);
   });
 
+  /** A load wanted while the permissions are still loading; it starts once they have answered. */
+  private pendingLoad = true;
+
   constructor() {
-    this.reload(null);
+    // The stores route answers 403 to a user without a cockpit role, so nothing is requested before the bootstrap says who this is.
+    effect(() => {
+      if (this.permissions.status() !== 'loading' && this.pendingLoad) {
+        this.pendingLoad = false;
+        untracked(() => this.reload(null));
+      }
+    });
   }
 
   protected selectStore(uid: string): void {
@@ -172,12 +210,25 @@ export class SetupPage {
     this.reload('key');
   }
 
+  /** The retry of a failed load or refresh: also asks for the permissions again when their load failed. */
+  protected retry(): void {
+    // A load still under way is not repeated: a second request would only race the first.
+    if (this.permissions.status() === 'failed') {
+      this.permissions.reload();
+    }
+    this.reload(null);
+  }
+
   /**
    * Re-reads where every store stands. After a step completes, the next one still to do opens and takes
    * focus, since the control that was just used has gone with its card; after the last step, the storefront
    * step stays open so its report remains in view.
    */
   protected reload(completed: StepId | null): void {
+    if (this.permissions.status() === 'loading') {
+      this.pendingLoad = true;
+      return;
+    }
     this.api.stores().subscribe({
       next: (stores) => {
         this.data.set(stores);

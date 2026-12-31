@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { BAlert, BButton, BSelect, BSelectOption } from '../../bento';
+import { PERMISSION, Permissions } from '../../core/permissions';
 import { SetupApiService, describeFailure } from '../../core/setup-api.service';
 import { MerchantAccounts, StoreSetupView } from '../../core/setup.types';
 
@@ -34,8 +35,11 @@ import { MerchantAccounts, StoreSetupView } from '../../core/setup.types';
           </p>
         }
         <div class="actions">
-          <button bButton type="button" [loading]="saving()" [disabled]="saving() || !choice.value" (click)="save()">Save</button>
+          <button bButton type="button" [loading]="saving()" [disabled]="saving() || !choice.value || !!blockedReason()" (click)="save()">Save</button>
         </div>
+        @if (blockedReason(); as reason) {
+          <p class="b-typography b-typography--caption b-typography--secondary" style="margin: 0;" data-blocked-reason>{{ reason }}</p>
+        }
       }
 
       @if (saveError(); as message) {
@@ -46,12 +50,14 @@ import { MerchantAccounts, StoreSetupView } from '../../core/setup.types';
 })
 export class MerchantAccountStep {
   private readonly api = inject(SetupApiService);
+  private readonly permissions = inject(Permissions);
 
   readonly store = input.required<StoreSetupView>();
   /** Bumped when a new Management API key is stored; the list then has to be read with that key. */
   readonly keyRevision = input(0);
   readonly saved = output<void>();
 
+  protected readonly blockedReason = computed(() => this.permissions.writeBlockedReason(PERMISSION.credentials));
   protected readonly choice = new FormControl('', { nonNullable: true });
   protected readonly accounts = signal<MerchantAccounts | null>(null);
   protected readonly loading = signal(false);
@@ -115,6 +121,9 @@ export class MerchantAccountStep {
   }
 
   protected save(): void {
+    if (this.blockedReason()) {
+      return;
+    }
     const uid = this.store().uid;
     this.saving.set(true);
     this.saveError.set(null);

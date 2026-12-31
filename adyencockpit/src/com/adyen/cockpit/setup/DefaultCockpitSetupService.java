@@ -1,8 +1,10 @@
 package com.adyen.cockpit.setup;
 
+import com.adyen.cockpit.access.CockpitStoreMode;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -95,7 +97,13 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 	@Override
 	public List<StoreSetupView> stores()
 	{
-		return baseStoreService.getAllBaseStores().stream()
+		return stores(baseStoreService.getAllBaseStores());
+	}
+
+	@Override
+	public List<StoreSetupView> stores(final Collection<BaseStoreModel> stores)
+	{
+		return stores.stream()
 				.sorted(Comparator.comparing(BaseStoreModel::getUid))
 				.map(this::describe)
 				.toList();
@@ -113,7 +121,7 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 		return new StoreSetupView(
 				store.getUid(),
 				StringUtils.defaultIfBlank(store.getName(), store.getUid()),
-				!Boolean.FALSE.equals(store.getAdyenTestMode()),
+				isTestStore(store),
 				store.getAdyenMerchantAccount(),
 				StringUtils.isNotBlank(store.getAdyenManagementApiKey()),
 				StringUtils.isNotBlank(store.getAdyenAPIKey()),
@@ -486,6 +494,16 @@ public class DefaultCockpitSetupService implements CockpitSetupService
 			case NO_KEY -> "this store has no Management API key";
 			case REJECTED -> "Adyen answered " + response.status();
 		};
+	}
+
+	/**
+	 * Whether the store is shown as a test store. Defaults to {@link CockpitStoreMode#isTest}, the reading adyenv6core
+	 * uses; a merchant who overrides it should override the servlet's live-store check and
+	 * {@link ManagementApiClient#endpointFor} the same way.
+	 */
+	protected boolean isTestStore(final BaseStoreModel store)
+	{
+		return CockpitStoreMode.isTest(store);
 	}
 
 	protected String newPassword()

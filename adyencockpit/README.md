@@ -3,6 +3,51 @@
 Adyen cockpit for SAP Commerce Backoffice: an Angular single-page application served from the
 Backoffice webapp, with a thin API behind it.
 
+## Using the cockpit
+
+Merchants and administrators open the cockpit only in Backoffice: sign in at `https://<backoffice host>/backoffice`
+and choose the Adyen perspective. The application is packaged into the Backoffice webapp by `ant build`; nothing
+else is installed or started, and Node, the dev server and the mock API described under "Local development" are
+not needed to use it.
+
+### Allowed origins
+
+The allowlist `adyencockpit.security.allowedOrigins` is a comma separated list of the public origins
+(scheme, host and port) Backoffice is served from, for example `https://backoffice.example.com`. A write whose
+`Origin` is not on the list is refused with `403`; `Origin` is never compared with `Host`, so a reverse proxy does
+not matter. An empty list refuses every write (fail closed) and `/bootstrap` reports it, so the SPA shows a
+warning. Locally that is `https://localhost:9002`; on a deployed system it is the public Backoffice address. The dev-server
+origin `http://localhost:4200` (see "Local development") belongs only in `local.properties` of a developer's
+machine, never on a shared or production system.
+
+Backoffice has no CSRF token. The servlet only accepts a write that is JSON and, when the browser sends
+`Sec-Fetch-Site`, same-origin.
+
+### Roles and permissions
+
+Four Backoffice roles, created by the essential data of the extension, decide what a user may do; `admingroup`
+holds everything. Membership is assigned by hand in Backoffice:
+
+| Role | May |
+|---|---|
+| `adyencockpitviewergroup` | read the cockpit and the audit log |
+| `adyencockpitoperatorgroup` | the viewer's rights, plus webhook tests, operations and payment actions |
+| `adyencockpitconfiggroup` | the viewer's rights, plus webhook tests and checkout, tokenization and subscription-product settings (not operations or payments), on the stores assigned to the user only; tokenization on test stores only |
+| `adyencockpitadmingroup` | everything in the cockpit, on every store, including credentials and dangerous actions on live stores |
+
+The Adyen perspective is visible to every Backoffice user; it carries no access restriction, and the API checks the
+cockpit permissions on every call. A user who holds none of the roles (and is not in `admingroup`) sees a screen
+that says they have no cockpit role and whether Adyen is connected (`/bootstrap` reports `connected` to everyone:
+true when at least one base store has a Management API key, with no store names). The authorities of the four roles
+are still added to `backofficeadministratorrole`; with no `access` attribute they gate nothing, and a merchant who
+wants to restrict the perspective again lists them in the `access` attribute of the widget, so administrators are not locked out. After deploying this change, reset the Backoffice configuration
+(F4, "Reset Everything"; a restart alone keeps the old configuration) so the perspective loses its old restriction.
+
+The stores of a configurator are assigned on the user, the group or the base store in Backoffice, by a Backoffice
+administrator (the cockpit administrator role has no access to those editors). Which authorities hold which
+permission, who is store-limited and which permissions are limited to test stores are Spring beans, see
+`resources/adyencockpit-spring.xml`.
+
 ## Building the application
 
 `ant build` runs `npm ci` and `npm run build` in `cockpitapp/` with the Node that ships with the
@@ -38,6 +83,8 @@ in all three cases instead (a skipped build also fails, even if an old `dist/` e
 
 ## Local development
 
+For plugin developers working on the application itself; a merchant never needs this section.
+
 Run these from `cockpitapp/`, with the platform's Node on `PATH` (see "Building the application"). Both modes
 serve the app with hot reload at **http://localhost:4200/backoffice/adyencockpit/**: the same path it has in
 Backoffice, so the relative `api/...` calls and the Backoffice session cookie (`Path=/backoffice`) line up.
@@ -54,15 +101,24 @@ Prerequisites: SAP Commerce is running with `adyencockpit` on https://localhost:
 
 1. Open http://localhost:4200/backoffice/ (with the trailing slash) and sign in to Backoffice. The session cookie is set on the dev
    origin (the proxy drops its `Secure` flag and rewrites redirects to the dev origin).
-2. Open http://localhost:4200/backoffice/adyencockpit/ (with the trailing slash). Without a session the API answers `302` to the login
-   page and the app reports that the session has ended; sign in as in step 1 and reload.
+2. Open http://localhost:4200/backoffice/adyencockpit/ (with the trailing slash). Without a session the API answers `401` with the
+   JSON error envelope (code `UNAUTHENTICATED`), not a redirect to the login page, and the app reports that the
+   session has ended; sign in as in step 1 and reload.
+3. Allow the dev origin for writes. Under `npm start` the browser sends `Origin: http://localhost:4200`, which is
+   not the address Backoffice is served from, so every write answers `403` (`ORIGIN_NOT_ALLOWED`) until that
+   origin is on the allowlist. Add it next to the Backoffice origin in `local.properties`, so writes keep working
+   in Backoffice too, and restart the server:
+
+   ```properties
+   adyencockpit.security.allowedOrigins=https://localhost:9002,http://localhost:4200
+   ```
 
 Backoffice response headers such as the Content-Security-Policy do not apply to the app under `ng serve`
 (the dev server answers for it), so a CSP problem only shows on a real deployment.
 
-Backoffice has no CSRF token. The servlet only accepts a write that is JSON and, when the browser sends
-`Sec-Fetch-Site`, same-origin; going through the dev server satisfies both. Cockpit changes under `src/`
-show up without a rebuild; changes to the Java side still need `ant build` and a server restart.
+Going through the dev server satisfies the JSON and same-origin checks of the servlet (see "Allowed origins").
+Cockpit changes under `src/` show up without a rebuild; changes to the Java side still need `ant build` and a
+server restart.
 
 ### Without SAP Commerce (mock API)
 
