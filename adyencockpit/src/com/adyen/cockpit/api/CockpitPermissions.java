@@ -18,7 +18,7 @@ public final class CockpitPermissions
 	public static final String READ = "adyencockpit.read";
 	public static final String WEBHOOK_TEST = "adyencockpit.webhook.test";
 	public static final String SETTINGS_CHECKOUT = "adyencockpit.settings.checkout";
-	/** Held by the configurator too; restricting that to test stores is a follow-up of the store assignment. */
+	/** Held by the configurator too, on test stores only: see {@code CockpitAccess.isTestStoreOnlyForLimitedUser}. */
 	public static final String SETTINGS_TOKENIZATION = "adyencockpit.settings.tokenization";
 	public static final String ENVIRONMENT = "adyencockpit.environment";
 	public static final String CREDENTIALS = "adyencockpit.credentials";

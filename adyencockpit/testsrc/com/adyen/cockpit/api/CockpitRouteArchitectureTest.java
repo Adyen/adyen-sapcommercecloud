@@ -42,7 +42,9 @@ public class CockpitRouteArchitectureTest
 	{
 		final List<CockpitRoute> routes = routesOfSpringFile();
 
-		final List<String> violations = new CockpitRouteRules().violations(routes);
+		final CockpitRouteRules rules = new CockpitRouteRules();
+		rules.setTestStoreOnlyPermissions(new CockpitAccess().getTestStoreOnlyPermissions());
+		final List<String> violations = rules.violations(routes);
 
 		assertEquals("route violations: " + violations, List.of(), violations);
 		final Set<String> served = routes.stream().map(r -> r.method() + " " + r.path()).collect(Collectors.toSet());
@@ -164,6 +166,111 @@ public class CockpitRouteArchitectureTest
 		assertEquals("the same path with another method is not a duplicate", 0,
 				violations.stream().filter(v -> v.contains("POST /d/{x}")).count());
 		assertEquals(7, violations.size());
+	}
+
+	@Test
+	public void aWriteRouteWithATestStoreOnlyPermissionAndNoStoreVariableIsReported()
+	{
+		final CockpitRoute unscoped = new AbstractCockpitRoute(Method.POST, "/k", "p.tokenization", true, "k.act")
+		{
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+		final CockpitRoute scoped = new AbstractCockpitRoute(Method.POST, "/l/{store}", "p.tokenization", true, "l.act")
+		{
+			{
+				storeVariable("store");
+			}
+
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+		final CockpitRoute read = new AbstractCockpitRoute(Method.GET, "/m", "p.tokenization", false, null)
+		{
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+		final CockpitRouteRules rules = new CockpitRouteRules();
+		rules.setTestStoreOnlyPermissions(Set.of("p.tokenization"));
+
+		final List<String> violations = rules.violations(List.of(unscoped, scoped, read));
+
+		assertTrue(violations.toString(), has(violations, "POST /k", "test-store-only permission but declares no store variable"));
+		assertEquals(violations.toString(), 1, violations.size());
+	}
+
+	@Test
+	public void aBlankStoreVariableIsReported()
+	{
+		final CockpitRoute blank = new AbstractCockpitRoute(Method.GET, "/n/{x}", "ROLE_X", false, null)
+		{
+			{
+				storeVariable(" ");
+			}
+
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+		assertTrue(has(new CockpitRouteRules().violations(List.of(blank)), "GET /n/{x}", "blank store variable"));
+	}
+
+	@Test
+	public void aStoreVariableThatIsNotInThePathIsReportedForOrdinaryAndDangerousRoutes()
+	{
+		final CockpitRoute ordinary = new AbstractCockpitRoute(Method.POST, "/h/{shop}", "ROLE_X", true, "h.act")
+		{
+			{
+				storeVariable("store");
+			}
+
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+		final CockpitRoute dangerous = new AbstractCockpitRoute(Method.POST, "/i/store", "ROLE_X", true, true, "i.act")
+		{
+			{
+				storeVariable("store");
+			}
+
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+		final CockpitRoute fine = new AbstractCockpitRoute(Method.POST, "/j/{store}/x", "ROLE_X", true, "j.act")
+		{
+			{
+				storeVariable("store");
+			}
+
+			@Override
+			public CockpitResponse handle(final CockpitRequest request)
+			{
+				return null;
+			}
+		};
+
+		final List<String> violations = new CockpitRouteRules().violations(List.of(ordinary, dangerous, fine));
+
+		assertTrue(violations.toString(), has(violations, "POST /h/{shop}", "not a {variable} segment"));
+		assertTrue(violations.toString(), has(violations, "POST /i/store", "not a {variable} segment"));
+		assertEquals(violations.toString(), 2, violations.size());
 	}
 
 	@Test

@@ -33,15 +33,44 @@
         <property name="configurationService" ref="configurationService"/>
     </bean>
 
-    <bean id="adyencockpitRouteRegistry" class="com.adyen.cockpit.api.DefaultCockpitRouteRegistry"/>
+    <bean id="adyencockpitRouteRegistry" class="com.adyen.cockpit.api.DefaultCockpitRouteRegistry">
+        <property name="testStoreOnlyPermissions" ref="adyencockpitTestStoreOnlyPermissions"/>
+    </bean>
 
     <!-- Which authorities hold each cockpit permission. Redefine this bean to remap them; the default is the
          single definition in CockpitPermissions, which the architecture test also checks routes against. -->
     <bean id="adyencockpitPermissionMatrix" class="com.adyen.cockpit.api.CockpitPermissions"
           factory-method="defaultMatrix"/>
 
+    <!-- Who is limited and who is not. If you remap the matrix above to a configurator group of your own, add
+         that group's authority (ROLE_ plus the upper-case uid) to the store-limited set; otherwise its members
+         are not limited to their assigned stores. The defaults are the cockpit's own groups. -->
     <bean id="adyencockpitAccess" class="com.adyen.cockpit.api.CockpitAccess">
         <property name="permissionMatrix" ref="adyencockpitPermissionMatrix"/>
+        <!-- Limited to the stores assigned to them. -->
+        <property name="storeLimitedAuthorities">
+            <set>
+                <value>ROLE_ADYENCOCKPITCONFIGGROUP</value>
+            </set>
+        </property>
+        <!-- Cockpit administrators: no store limit, and the live-store rule does not apply to them. -->
+        <property name="unlimitedAuthorities">
+            <set>
+                <value>ROLE_ADMINGROUP</value>
+                <value>ROLE_ADYENCOCKPITADMINGROUP</value>
+            </set>
+        </property>
+        <!-- Permissions a store-limited user may use on a test store only; a live store answers 403. -->
+        <property name="testStoreOnlyPermissions" ref="adyencockpitTestStoreOnlyPermissions"/>
+    </bean>
+
+    <!-- Shared with the route registry, which refuses a write route with such a permission and no store variable. -->
+    <bean id="adyencockpitTestStoreOnlyPermissions" class="java.util.LinkedHashSet">
+        <constructor-arg>
+            <set>
+                <value>adyencockpit.settings.tokenization</value>
+            </set>
+        </constructor-arg>
     </bean>
 
     <bean id="adyencockpitOriginPolicy" class="com.adyen.cockpit.servlet.CockpitOriginPolicy">

@@ -3,6 +3,7 @@ package com.adyen.cockpit.api;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.HashMap;
 import java.util.List;
@@ -154,5 +155,104 @@ public class CockpitAccessTest
 		assertTrue(access.hasPermission(CockpitPermissions.CREDENTIALS));
 		signIn(CockpitPermissions.ADMIN_AUTHORITY);
 		assertFalse(access.hasPermission(CockpitPermissions.CREDENTIALS));
+	}
+
+	@Test
+	public void aCustomConfiguratorGroupIsStoreLimitedOnceAddedToTheLimitedAuthorities()
+	{
+		final Map<String, Set<String>> matrix = new HashMap<>(CockpitPermissions.defaultMatrix());
+		matrix.put(CockpitPermissions.SETTINGS_CHECKOUT, Set.of("ROLE_PAYMENTSCONFIG"));
+		access.setPermissionMatrix(matrix);
+		try
+		{
+			access.afterPropertiesSet();
+			fail("a remapped configurator group that is not limited must fail the start");
+		}
+		catch (final IllegalStateException e)
+		{
+			assertTrue(e.getMessage(), e.getMessage().contains("ROLE_PAYMENTSCONFIG"));
+		}
+
+		access.setStoreLimitedAuthorities(Set.of("ROLE_PAYMENTSCONFIG", CockpitPermissions.CONFIG_AUTHORITY));
+		access.afterPropertiesSet();
+		signIn("ROLE_PAYMENTSCONFIG");
+		assertTrue(access.isStoreLimited());
+		assertFalse(access.isCockpitAdmin());
+		signIn("ROLE_PAYMENTSCONFIG", "ROLE_ADMINGROUP");
+		assertFalse("an unlimited authority lifts the limit", access.isStoreLimited());
+	}
+
+	@Test
+	public void aCustomUnlimitedAuthorityMakesACockpitAdminAndLiftsTheLimit()
+	{
+		access.setUnlimitedAuthorities(Set.of("ROLE_PAYMENTSLEAD"));
+		signIn(CockpitPermissions.CONFIG_AUTHORITY, "ROLE_PAYMENTSLEAD");
+		assertTrue(access.isCockpitAdmin());
+		assertFalse(access.isStoreLimited());
+	}
+
+	@Test
+	public void testStoreOnlyPermissionsApplyToAStoreLimitedUserOnly()
+	{
+		signIn(CockpitPermissions.CONFIG_AUTHORITY);
+		assertTrue(access.isTestStoreOnlyForLimitedUser(CockpitPermissions.SETTINGS_TOKENIZATION));
+		assertFalse(access.isTestStoreOnlyForLimitedUser(CockpitPermissions.SETTINGS_CHECKOUT));
+		assertFalse(access.isTestStoreOnlyForLimitedUser(null));
+		signIn(CockpitPermissions.ADMIN_AUTHORITY);
+		assertFalse(access.isTestStoreOnlyForLimitedUser(CockpitPermissions.SETTINGS_TOKENIZATION));
+	}
+
+	@Test
+	public void theDefaultConfigurationPassesTheStartupValidation()
+	{
+		access.afterPropertiesSet();
+	}
+
+	@Test
+	public void emptyOrMissingAuthoritySetsFailTheStart()
+	{
+		final CockpitAccess emptyLimited = new CockpitAccess();
+		emptyLimited.setStoreLimitedAuthorities(Set.of());
+		assertStartFails(emptyLimited, "storeLimitedAuthorities");
+		final CockpitAccess nullLimited = new CockpitAccess();
+		nullLimited.setStoreLimitedAuthorities(null);
+		assertStartFails(nullLimited, "storeLimitedAuthorities");
+		final CockpitAccess emptyUnlimited = new CockpitAccess();
+		emptyUnlimited.setUnlimitedAuthorities(Set.of());
+		assertStartFails(emptyUnlimited, "unlimitedAuthorities");
+		final CockpitAccess nullUnlimited = new CockpitAccess();
+		nullUnlimited.setUnlimitedAuthorities(null);
+		assertStartFails(nullUnlimited, "unlimitedAuthorities");
+	}
+
+	private static void assertStartFails(final CockpitAccess candidate, final String mentioned)
+	{
+		try
+		{
+			candidate.afterPropertiesSet();
+			fail("expected a startup failure mentioning " + mentioned);
+		}
+		catch (final IllegalStateException e)
+		{
+			assertTrue(e.getMessage(), e.getMessage().contains(mentioned));
+		}
+	}
+
+	@Test
+	public void aNullTestStoreOnlySetIsRejectedAndAnEmptyOneIsAllowed()
+	{
+		try
+		{
+			access.setTestStoreOnlyPermissions(null);
+			fail("null must be rejected");
+		}
+		catch (final IllegalArgumentException expected)
+		{
+			// expected
+		}
+		access.setTestStoreOnlyPermissions(Set.of());
+		access.afterPropertiesSet();
+		signIn(CockpitPermissions.CONFIG_AUTHORITY);
+		assertFalse(access.isTestStoreOnlyForLimitedUser(CockpitPermissions.SETTINGS_TOKENIZATION));
 	}
 }

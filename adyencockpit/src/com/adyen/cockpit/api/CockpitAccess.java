@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.core.Authentication;
@@ -22,7 +23,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * it. {@code ROLE_ADMINGROUP} holds every permission. A permission that is neither
  * {@link CockpitRoute#AUTHENTICATED} nor in the matrix is held by {@code ROLE_ADMINGROUP} alone.</p>
  */
-public class CockpitAccess
+public class CockpitAccess implements InitializingBean
 {
 	private static final AuthenticationTrustResolver TRUST = new AuthenticationTrustResolverImpl();
 
@@ -30,6 +31,15 @@ public class CockpitAccess
 	public static final String ADMIN_AUTHORITY = "ROLE_ADMINGROUP";
 
 	private Map<String, Set<String>> permissionMatrix = CockpitPermissions.defaultMatrix();
+
+	/** Authorities that limit a user to the stores assigned to them. See {@link #setStoreLimitedAuthorities}. */
+	private Set<String> storeLimitedAuthorities = Set.of(CockpitPermissions.CONFIG_AUTHORITY);
+
+	/** Authorities that lift every limit: the cockpit administrators. See {@link #setUnlimitedAuthorities}. */
+	private Set<String> unlimitedAuthorities = Set.of(ADMIN_AUTHORITY, CockpitPermissions.ADMIN_AUTHORITY);
+
+	/** Permissions a store-limited user may use on a test store only. See {@link #setTestStoreOnlyPermissions}. */
+	private Set<String> testStoreOnlyPermissions = Set.of(CockpitPermissions.SETTINGS_TOKENIZATION);
 
 	/** True when somebody is signed in. An anonymous token is "authenticated" to Spring Security but is nobody. */
 	public boolean isAuthenticated()
@@ -70,22 +80,108 @@ public class CockpitAccess
 		return held != null && held.contains(ADMIN_AUTHORITY);
 	}
 
-	/** An administrator of the cockpit: {@code admingroup} or {@code adyencockpitadmingroup}. */
+	/**
+	 * An administrator of the cockpit: holds one of the unlimited authorities, by default {@code admingroup} or
+	 * {@code adyencockpitadmingroup}.
+	 */
 	public boolean isCockpitAdmin()
 	{
 		final Set<String> held = authorities();
-		return held != null && (held.contains(ADMIN_AUTHORITY) || held.contains(CockpitPermissions.ADMIN_AUTHORITY));
+		return held != null && holdsAny(held, unlimitedAuthorities);
 	}
 
 	/**
-	 * True for a user limited to assigned stores: in the configurator group, and neither a cockpit administrator
-	 * nor in {@code admingroup}. Membership of the viewer or operator group does not lift the limit.
+	 * True for a user limited to assigned stores: holds one of the store-limited authorities (by default the
+	 * configurator group) and none of the unlimited ones. Membership of the viewer or operator group does not
+	 * lift the limit.
 	 */
 	public boolean isStoreLimited()
 	{
 		final Set<String> held = authorities();
-		return held != null && held.contains(CockpitPermissions.CONFIG_AUTHORITY) && !held.contains(ADMIN_AUTHORITY)
-				&& !held.contains(CockpitPermissions.ADMIN_AUTHORITY);
+		return held != null && holdsAny(held, storeLimitedAuthorities) && !holdsAny(held, unlimitedAuthorities);
+	}
+
+	/**
+	 * True when a store-limited user may use this permission on a test store only; the servlet then refuses the
+	 * call on a live store. False for a user who is not store-limited.
+	 */
+	public boolean isTestStoreOnlyForLimitedUser(final String permission)
+	{
+		return permission != null && testStoreOnlyPermissions.contains(permission) && isStoreLimited();
+	}
+
+	protected boolean holdsAny(final Set<String> held, final Collection<String> authorities)
+	{
+		if (authorities != null)
+		{
+			for (final String authority : authorities)
+			{
+				if (held.contains(authority))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Fails the start of the application when the limits would be open: both authority sets must be set and not
+	 * empty, and every authority the matrix grants a store-scoped permission must be in one of them, so that a
+	 * merchant who remaps the matrix to a group of its own cannot forget to limit it. The store-scoped
+	 * permissions are those of {@link #storeScopedPermissions()}.
+	 */
+	@Override
+	public void afterPropertiesSet()
+	{
+		requireNotEmpty("storeLimitedAuthorities", storeLimitedAuthorities);
+		requireNotEmpty("unlimitedAuthorities", unlimitedAuthorities);
+		if (testStoreOnlyPermissions == null)
+		{
+			throw new IllegalStateException("testStoreOnlyPermissions must be set (it may be empty).");
+		}
+		for (final String permission : storeScopedPermissions())
+		{
+			final Collection<String> granted = permissionMatrix.get(permission);
+			if (granted == null)
+			{
+				continue;
+			}
+			for (final String authority : granted)
+			{
+				if (!storeLimitedAuthorities.contains(authority) && !unlimitedAuthorities.contains(authority))
+				{
+					throw new IllegalStateException("The permission matrix grants " + permission + " to " + authority
+							+ ", which is in neither storeLimitedAuthorities nor unlimitedAuthorities. Add it to"
+							+ " storeLimitedAuthorities, or its members get every store.");
+				}
+			}
+		}
+	}
+
+	/**
+	 * The permissions that act on one store's configuration, held by the configurator: checkout settings,
+	 * tokenization settings, subscription products, and whatever is test-store-only. The read-only permissions
+	 * and those of the operator (webhook tests, operations, payments) are not store-limited by design.
+	 */
+	protected Set<String> storeScopedPermissions()
+	{
+		final Set<String> scoped = new HashSet<>(Set.of(CockpitPermissions.SETTINGS_CHECKOUT,
+				CockpitPermissions.SETTINGS_TOKENIZATION, CockpitPermissions.SUBSCRIPTIONS_PRODUCTS));
+		if (testStoreOnlyPermissions != null)
+		{
+			scoped.addAll(testStoreOnlyPermissions);
+		}
+		return scoped;
+	}
+
+	protected void requireNotEmpty(final String name, final Set<String> authorities)
+	{
+		if (authorities == null || authorities.isEmpty())
+		{
+			throw new IllegalStateException(name + " must be set and not empty: an empty set would leave nobody "
+					+ "limited or nobody unlimited.");
+		}
 	}
 
 	/** The permissions of the matrix the user holds, sorted. Empty for nobody. */
@@ -161,5 +257,45 @@ public class CockpitAccess
 	public void setPermissionMatrix(final Map<String, Set<String>> permissionMatrix)
 	{
 		this.permissionMatrix = permissionMatrix;
+	}
+
+	public Set<String> getStoreLimitedAuthorities()
+	{
+		return storeLimitedAuthorities;
+	}
+
+	/**
+	 * The authorities whose holders may work on assigned stores only. A merchant who remaps the permission matrix
+	 * to a group of its own must add that configurator group here, or its members get no store limit.
+	 */
+	public void setStoreLimitedAuthorities(final Set<String> storeLimitedAuthorities)
+	{
+		this.storeLimitedAuthorities = storeLimitedAuthorities;
+	}
+
+	public Set<String> getUnlimitedAuthorities()
+	{
+		return unlimitedAuthorities;
+	}
+
+	/** The authorities of the cockpit administrators: no store limit, and the live-store rule does not apply. */
+	public void setUnlimitedAuthorities(final Set<String> unlimitedAuthorities)
+	{
+		this.unlimitedAuthorities = unlimitedAuthorities;
+	}
+
+	public Set<String> getTestStoreOnlyPermissions()
+	{
+		return testStoreOnlyPermissions;
+	}
+
+	/** Permissions a store-limited user may use on a test store only (the configurator's tokenization settings). */
+	public void setTestStoreOnlyPermissions(final Set<String> testStoreOnlyPermissions)
+	{
+		if (testStoreOnlyPermissions == null)
+		{
+			throw new IllegalArgumentException("testStoreOnlyPermissions must not be null; use an empty set for none.");
+		}
+		this.testStoreOnlyPermissions = testStoreOnlyPermissions;
 	}
 }

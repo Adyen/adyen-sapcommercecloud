@@ -1,5 +1,6 @@
 package com.adyen.cockpit.setup;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +22,15 @@ import de.hybris.platform.store.BaseStoreModel;
 public interface CockpitSetupService
 {
 	List<StoreSetupView> stores();
+
+	/**
+	 * Describes only the given stores, sorted by uid. Describing a store reads its secrets, so a caller that may
+	 * show a user some stores only filters first and passes just those.
+	 */
+	default List<StoreSetupView> stores(final Collection<BaseStoreModel> stores)
+	{
+		return stores.stream().sorted(java.util.Comparator.comparing(BaseStoreModel::getUid)).map(this::describe).toList();
+	}
 
 	StoreSetupView describe(BaseStoreModel store);
 
