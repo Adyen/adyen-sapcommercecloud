@@ -111,6 +111,26 @@ public class CockpitRouteArchitectureTest
 		assertEquals(List.of("setup.management-key.save", "setup.merchant-account.save", "setup.provision"), audit);
 	}
 
+	@Test
+	public void accountRoutesAreReadOnlyAndNeedOnlyTheReadPermission() throws Exception
+	{
+		final Set<String> expected = Set.of("/account/merchants", "/account/merchants/{merchantId}",
+				"/account/merchants/{merchantId}/stores", "/account/merchants/{merchantId}/payment-method-settings",
+				"/account/merchants/{merchantId}/payment-method-settings/{paymentMethodId}");
+		final List<CockpitRoute> account = routesOfSpringFile().stream().filter(r -> r.path().startsWith("/account/"))
+				.toList();
+
+		assertEquals(expected, account.stream().map(CockpitRoute::path).collect(Collectors.toSet()));
+		for (final CockpitRoute route : account)
+		{
+			assertEquals(route.toString(), Method.GET, route.method());
+			assertEquals(route.toString(), CockpitPermissions.READ, route.permission());
+			assertEquals(route.toString(), false, route.write());
+			assertEquals(route.toString(), false, route.dangerous());
+			assertEquals(route.toString(), null, route.auditAction());
+		}
+	}
+
 	/** The rule check is shown to bite: each deliberately broken route is reported. */
 	@Test
 	public void brokenRoutesAreReported()

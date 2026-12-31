@@ -127,4 +127,28 @@
         <property name="typeCode" value="BaseStore"/>
     </bean>
 
+    <bean id="adyencockpitAccountService" class="com.adyen.cockpit.account.DefaultAccountService">
+        <property name="managementApiClient" ref="adyencockpitManagementApiClient"/>
+    </bean>
+
+    <bean id="adyencockpitAccountMerchantsRoute" class="com.adyen.cockpit.account.routes.AccountMerchantsRoute"
+          parent="adyencockpitAccountRouteParent"/>
+    <bean id="adyencockpitAccountMerchantRoute" class="com.adyen.cockpit.account.routes.AccountMerchantRoute"
+          parent="adyencockpitAccountRouteParent"/>
+    <bean id="adyencockpitAccountStoresRoute" class="com.adyen.cockpit.account.routes.AccountStoresRoute"
+          parent="adyencockpitAccountRouteParent"/>
+    <bean id="adyencockpitAccountPaymentMethodSettingsRoute"
+          class="com.adyen.cockpit.account.routes.AccountPaymentMethodSettingsRoute"
+          parent="adyencockpitAccountRouteParent"/>
+    <bean id="adyencockpitAccountPaymentMethodSettingRoute"
+          class="com.adyen.cockpit.account.routes.AccountPaymentMethodSettingRoute"
+          parent="adyencockpitAccountRouteParent"/>
+
+    <bean id="adyencockpitAccountRouteParent" abstract="true">
+        <property name="accountService" ref="adyencockpitAccountService"/>
+        <property name="baseStoreService" ref="baseStoreService"/>
+        <property name="assignmentService" ref="adyencockpitStoreAssignmentService"/>
+        <property name="userService" ref="userService"/>
+    </bean>
+
 </beans>

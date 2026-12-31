@@ -16,12 +16,18 @@
         {
           "id": "StubMerchantA",
           "name": "Stub merchant A",
-          "status": "Active"
+          "status": "Active",
+          "merchantCity": "Stub City",
+          "primarySettlementCurrency": "EUR",
+          "shopWebAddress": "https://shop-a.stub.example"
         },
         {
           "id": "StubMerchantB",
           "name": "Stub merchant B",
-          "status": "Active"
+          "status": "Active",
+          "merchantCity": "Stub City",
+          "primarySettlementCurrency": "EUR",
+          "shopWebAddress": "https://shop-b.stub.example"
         }
       ]
     }

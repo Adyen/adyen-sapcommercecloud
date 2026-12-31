@@ -1,0 +1,290 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/v3/merchants/[^/]+/paymentMethodSettings"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "itemsTotal": 22,
+      "pagesTotal": 2,
+      "data": [
+        {
+          "bcmc": {
+            "enableBcmcMobile": false
+          },
+          "id": "PM000000000000000000000001",
+          "type": "bcmc",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [
+            "ANY"
+          ],
+          "currencies": [
+            "EUR"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "googlePay": {},
+          "id": "PM000000000000000000000002",
+          "type": "googlepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000003",
+          "type": "mc_applepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": [],
+          "merchantCategoryCode": "stub-merchantCategoryCode-1",
+          "mid": "stub-mid-1"
+        },
+        {
+          "sepadirectdebit": {},
+          "id": "PM000000000000000000000004",
+          "type": "sepadirectdebit",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [
+            "ANY"
+          ],
+          "currencies": [
+            "EUR"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000005",
+          "type": "diners",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": [],
+          "merchantCategoryCode": "stub-merchantCategoryCode-1",
+          "mid": "stub-mid-1"
+        },
+        {
+          "amex": {
+            "serviceLevel": "stub-serviceLevel-1"
+          },
+          "id": "PM000000000000000000000006",
+          "type": "amex",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "klarna": {},
+          "id": "PM000000000000000000000007",
+          "type": "klarna_paynow",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "CHF",
+            "EUR",
+            "SEK"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "klarna": {},
+          "id": "PM000000000000000000000008",
+          "type": "klarna",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "CHF",
+            "EUR",
+            "PLN",
+            "GBP",
+            "DKK",
+            "SEK",
+            "NOK"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "amex": {
+            "serviceLevel": "stub-serviceLevel-1"
+          },
+          "id": "PM000000000000000000000009",
+          "type": "amex_applepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000010",
+          "type": "econtext_stores",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000011",
+          "type": "econtext_online",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "klarna": {},
+          "id": "PM000000000000000000000012",
+          "type": "klarna_b2b",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "RON",
+            "CHF",
+            "EUR",
+            "PLN",
+            "GBP",
+            "DKK",
+            "CZK",
+            "SEK",
+            "NOK"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "paypal": {},
+          "id": "PM000000000000000000000013",
+          "type": "paypal",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "CHF",
+            "MXN",
+            "VND",
+            "THB",
+            "AUD",
+            "ILS",
+            "JPY",
+            "PLN",
+            "GBP",
+            "HUF",
+            "PHP",
+            "RUB",
+            "TWD",
+            "HKD",
+            "EUR",
+            "DKK",
+            "USD",
+            "MYR",
+            "CAD",
+            "BGN",
+            "NOK",
+            "EGP",
+            "RON",
+            "SGD",
+            "CZK",
+            "SEK",
+            "NZD",
+            "BRL"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000014",
+          "type": "econtext_atm",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "applePay": {
+            "domains": [
+              "stub-domains-1",
+              "stub-domains-2",
+              "stub-domains-3"
+            ]
+          },
+          "id": "PM000000000000000000000015",
+          "type": "applepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000016",
+          "type": "econtext_seven_eleven",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "discover": {},
+          "id": "PM000000000000000000000017",
+          "type": "discover",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000018",
+          "type": "ach",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [
+            "USD"
+          ],
+          "customRoutingFlags": []
+        },
+        {
+          "discover": {},
+          "id": "PM000000000000000000000019",
+          "type": "discover_applepay",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": []
+        },
+        {
+          "id": "PM000000000000000000000020",
+          "type": "mc",
+          "storeIds": [],
+          "enabled": true,
+          "countries": [],
+          "currencies": [],
+          "customRoutingFlags": [],
+          "merchantCategoryCode": "stub-merchantCategoryCode-1",
+          "mid": "stub-mid-1"
+        }
+      ]
+    }
+  }
+}

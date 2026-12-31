@@ -11,6 +11,8 @@ interface NavItem {
   label: string;
   icon: string;
   path: string;
+  /** False also selects the entry on every page below its path. Default true. */
+  exact?: boolean;
   /** Shown only to a user holding this permission. */
   requires?: string;
 }
@@ -70,7 +72,7 @@ interface NavSection {
                   @for (item of section.items; track item.path) {
                     <li class="b-navigation-menu-item"
                         routerLinkActive="b-navigation-menu-item--selected"
-                        [routerLinkActiveOptions]="{ exact: true }">
+                        [routerLinkActiveOptions]="{ exact: item.exact !== false }">
                       <a class="b-navigation-menu-item__link" [routerLink]="item.path" ariaCurrentWhenActive="page">
                         <span class="b-navigation-menu-item__icon"><b-icon [name]="item.icon" /></span>
                         <span class="b-typography b-typography--body b-typography--body-stronger">{{ item.label }}</span>
@@ -108,6 +110,7 @@ export class AppComponent {
         { label: 'Connect Adyen', icon: 'key', path: '/setup', requires: PERMISSION.credentials },
       ],
     },
+    { title: 'Account', items: [{ label: 'Merchants', icon: 'store', path: '/account', exact: false, requires: PERMISSION.read }] },
     { title: 'Design system', items: [{ label: 'Components', icon: 'grid', path: '/components' }] },
   ];
 

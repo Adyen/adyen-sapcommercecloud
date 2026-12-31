@@ -1,0 +1,31 @@
+{
+  "merchant": {
+    "id": "StubMerchant01",
+    "name": "Stub merchant 1",
+    "status": "active",
+    "companyId": "StubCompany",
+    "captureDelay": "3",
+    "defaultShopperInteraction": "Ecommerce",
+    "dataCenters": [
+      {
+        "name": "default",
+        "livePrefix": "stub1a2b3c4d5e-StubCompany"
+      }
+    ],
+    "merchantCity": "Sample Town",
+    "primarySettlementCurrency": "USD",
+    "pricingPlan": "stubPlan",
+    "reference": "stub-reference-1",
+    "shopWebAddress": "https://shop1.stub.example"
+  },
+  "hints": [
+    {
+      "code": "CAPTURE_DELAY_MISMATCH",
+      "message": "This store captures payments itself, but the merchant account's capture delay is '3', so Adyen captures them too. Payments may be captured twice. Set the capture delay to 'manual'."
+    },
+    {
+      "code": "LIVE_PREFIX_MISMATCH",
+      "message": "This store's live endpoint prefix does not match the merchant account's live prefix 'stub1a2b3c4d5e-StubCompany'."
+    }
+  ]
+}

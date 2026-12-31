@@ -1,0 +1,452 @@
+[
+  {
+    "id": "ST0001",
+    "reference": "StubStore01",
+    "description": "Stub store 1",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000001",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 1",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0002",
+    "reference": "StubStore02",
+    "description": "Stub store 2",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000002",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 2",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0003",
+    "reference": "StubStore03",
+    "description": "Stub store 3",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000003",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 3",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0004",
+    "reference": "StubStore04",
+    "description": "Stub store 4",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000004",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 4",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0005",
+    "reference": "StubStore05",
+    "description": "Stub store 5",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000005",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 5",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0006",
+    "reference": "StubStore06",
+    "description": "Stub store 6",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000006",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 6",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0007",
+    "reference": "StubStore07",
+    "description": "Stub store 7",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000007",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 7",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0008",
+    "reference": "StubStore08",
+    "description": "Stub store 8",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000008",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 8",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0009",
+    "reference": "StubStore09",
+    "description": "Stub store 9",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000009",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 9",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0010",
+    "reference": "StubStore10",
+    "description": "Stub store 10",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000010",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 10",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0011",
+    "reference": "StubStore11",
+    "description": "Stub store 11",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000011",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 11",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0012",
+    "reference": "StubStore12",
+    "description": "Stub store 12",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000012",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 12",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0013",
+    "reference": "StubStore13",
+    "description": "Stub store 13",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000013",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 13",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0014",
+    "reference": "StubStore14",
+    "description": "Stub store 14",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000014",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 14",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0015",
+    "reference": "StubStore15",
+    "description": "Stub store 15",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000015",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 15",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0016",
+    "reference": "StubStore16",
+    "description": "Stub store 16",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000016",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 16",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0017",
+    "reference": "StubStore17",
+    "description": "Stub store 17",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000017",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 17",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0018",
+    "reference": "StubStore18",
+    "description": "Stub store 18",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000018",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 18",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0019",
+    "reference": "StubStore19",
+    "description": "Stub store 19",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000019",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 19",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0020",
+    "reference": "StubStore20",
+    "description": "Stub store 20",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000020",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 20",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0021",
+    "reference": "StubStore21",
+    "description": "Stub store 21",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000021",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 21",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0022",
+    "reference": "StubStore22",
+    "description": "Stub store 22",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000022",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 22",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0023",
+    "reference": "StubStore23",
+    "description": "Stub store 23",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000023",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 23",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0024",
+    "reference": "StubStore24",
+    "description": "Stub store 24",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000024",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 24",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  },
+  {
+    "id": "ST0025",
+    "reference": "StubStore25",
+    "description": "Stub store 25",
+    "merchantId": "StubMerchant01",
+    "shopperStatement": "Stub shop",
+    "phoneNumber": "+31000000025",
+    "status": "active",
+    "address": {
+      "city": "Sample Town",
+      "country": "NL",
+      "line1": "Stub Street 25",
+      "postalCode": "0000AA"
+    },
+    "businessLineIds": [
+      "BL0000000000000000000001"
+    ]
+  }
+]
