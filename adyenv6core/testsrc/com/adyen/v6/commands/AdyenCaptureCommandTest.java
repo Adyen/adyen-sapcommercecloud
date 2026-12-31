@@ -153,13 +153,39 @@ public class AdyenCaptureCommandTest {
         assertEquals(TransactionStatusDetails.SUCCESFULL, result.getTransactionStatusDetails());
     }
 
+    /**
+     * Test manual capture for Affirm: the capture is requested at Adyen and stays under review until the webhook arrives
+     */
+    @Test
+    public void testManualCaptureRequestedForAffirm() throws Exception {
+        // Arrange
+        PaymentInfoModel paymentInfoModel = new PaymentInfoModel();
+        paymentInfoModel.setAdyenPaymentMethod("affirm");
+
+        OrderModel orderModel = new OrderModel();
+        orderModel.setPaymentInfo(paymentInfoModel);
+        orderModel.setStore(baseStore);
+        when(orderRepositoryMock.getOrderModel("requestToken")).thenReturn(orderModel);
+
+        PaymentCaptureResponse captureResponse = new PaymentCaptureResponse();
+        captureResponse.setStatus(PaymentCaptureResponse.StatusEnum.RECEIVED);
+        when(adyenModificationsApiService.capture(new BigDecimal(100), Currency.getInstance("EUR"), "requestId", "requestToken")).thenReturn(captureResponse);
+
+        // Act
+        CaptureResult result = adyenCaptureCommand.perform(captureRequest);
+
+        // Assert
+        assertEquals(TransactionStatus.ACCEPTED, result.getTransactionStatus());
+        assertEquals(TransactionStatusDetails.REVIEW_NEEDED, result.getTransactionStatusDetails());
+    }
+
     @Test
     public void shouldReturnTrueForSupportedMethods() {
         // All supported payment methods
         String[] supportedMethods = {
                 "card", "scheme", "paypal", "klarna", "klarna_account", "klarna_paynow", "afterpay_default",
                 "afterpaytouch", "clearpay", "ratepay", "afterpay_default", "sepadirectdebit", "applepay",
-                "paywithgoogle", "googlepay", "amazonpay", "twint"
+                "paywithgoogle", "googlepay", "amazonpay", "twint", "affirm"
         };
 
         List<String> notSupportedMethods = new ArrayList<String>();
