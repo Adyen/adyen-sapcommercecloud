@@ -87,7 +87,8 @@ public class DefaultThreeDSAuthorizationService implements ThreeDSAuthorizationS
         PaymentDetailsResponse.ResultCodeEnum resultCode = paymentsDetailsResponse.getResultCode();
 
         if (PaymentDetailsResponse.ResultCodeEnum.AUTHORISED.equals(resultCode) || 
-            PaymentDetailsResponse.ResultCodeEnum.RECEIVED.equals(resultCode)) {
+            PaymentDetailsResponse.ResultCodeEnum.RECEIVED.equals(resultCode) ||
+            PaymentDetailsResponse.ResultCodeEnum.PENDING.equals(resultCode)) {
             return orderConverter.convert(orderModel);
         }
 
@@ -106,7 +107,9 @@ public class DefaultThreeDSAuthorizationService implements ThreeDSAuthorizationS
 
     @Override
     public void updateOrderPaymentStatusAndInfo(OrderModel orderModel, PaymentDetailsResponse paymentDetailsResponse) {
-        if (PaymentDetailsResponse.ResultCodeEnum.RECEIVED != paymentDetailsResponse.getResultCode()) {
+        final boolean pending = PaymentDetailsResponse.ResultCodeEnum.PENDING == paymentDetailsResponse.getResultCode();
+
+        if (PaymentDetailsResponse.ResultCodeEnum.RECEIVED != paymentDetailsResponse.getResultCode() && !pending) {
             // Payment authorization is finished, update payment info
             LOGGER.debug("Payment authorization is finished, updating payment info");
 
@@ -125,6 +128,12 @@ public class DefaultThreeDSAuthorizationService implements ThreeDSAuthorizationS
             // The order was placed with the action's code (RedirectShopper, ChallengeShopper...). Now that the shopper
             // has finished, say so: left as it was, a finished payment would read as an abandoned redirect.
             orderModel.setStatusInfo(paymentDetailsResponse.getResultCode().getValue());
+        } else if (pending) {
+            // The outcome arrives with the AUTHORISATION webhook. An order it has already decided is not reopened.
+            LOGGER.info("Payment is pending, waiting for the notification");
+            if (OrderStatus.PAYMENT_PENDING.equals(orderModel.getStatus())) {
+                orderModel.setStatusInfo(paymentDetailsResponse.getResultCode().getValue());
+            }
         } else {
             // Payment was not authorized, cancel pending order
             LOGGER.warn("Payment was not authorized, cancel pending order: " + paymentDetailsResponse.getPspReference());
@@ -135,8 +144,11 @@ public class DefaultThreeDSAuthorizationService implements ThreeDSAuthorizationS
         }
         
         modelService.save(orderModel);
-        adyenBusinessProcessService.triggerOrderProcessEvent(orderModel, 
-            Adyenv6coreConstants.PROCESS_EVENT_ADYEN_PAYMENT_RESULT);
+        if (!pending) {
+            // Without a transaction this event would end the order process in an error
+            adyenBusinessProcessService.triggerOrderProcessEvent(orderModel,
+                Adyenv6coreConstants.PROCESS_EVENT_ADYEN_PAYMENT_RESULT);
+        }
 
         String paymentType = "";
         if (paymentDetailsResponse.getPaymentMethod() != null) {
