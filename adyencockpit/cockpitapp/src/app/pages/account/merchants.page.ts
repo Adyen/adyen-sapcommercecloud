@@ -54,6 +54,8 @@ const STATUS_OPTIONS: BSelectOption[] = [
         <b-alert variant="warning" title="The search may be incomplete">
           @if (r.truncatedReason === 'TIME') {
             Search stopped before the whole account was read; results may be incomplete.
+          } @else if (r.truncatedReason === 'PROVIDER') {
+            Adyen stopped answering before the whole account was read; results may be incomplete. Try again later.
           } @else {
             Search covers the first {{ r.scanLimit }} merchants only.
           }

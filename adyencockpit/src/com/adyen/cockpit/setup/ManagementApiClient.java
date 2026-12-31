@@ -1,6 +1,8 @@
 package com.adyen.cockpit.setup;
 
 import com.adyen.cockpit.access.CockpitStoreMode;
+import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.net.http.HttpClient;
@@ -25,6 +27,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpRequest;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.ResourceAccessException;
@@ -68,7 +71,8 @@ import de.hybris.platform.store.BaseStoreModel;
  * from the first attempt. No further attempt (and no sleep) is started when the wait plus a minimal attempt
  * ({@link #MINIMAL_ATTEMPT_MS}) would pass the deadline; the last failure is returned. The default keeps a
  * GET inside a Backoffice request thread's patience and well under a typical 60 s proxy timeout. The deadline
- * bounds the start of attempts: an attempt already running can still last up to the read timeout.</li>
+ * bounds the start of attempts: an attempt already running can still last up to the read timeout, unless the
+ * caller set its own deadline ({@link #get(BaseStoreModel, String, long)}).</li>
  * </ul>
  */
 public class ManagementApiClient implements DisposableBean
@@ -201,6 +205,9 @@ public class ManagementApiClient implements DisposableBean
 	private final RestTemplate restTemplate;
 	/** The JDK client behind the production factory, closed on {@link #destroy()}; null when a template was injected. */
 	private final HttpClient httpClient;
+	private final int readTimeoutMs;
+	/** Set only while an attempt with its own time limit runs. */
+	private final ThreadLocal<Long> attemptTimeoutMs = new ThreadLocal<>();
 	private long overallDeadlineMs = DEFAULT_OVERALL_DEADLINE_MS;
 	private int maxAttempts = DEFAULT_MAX_ATTEMPTS;
 	private long maxRetryAfterMs = DEFAULT_MAX_RETRY_AFTER_MS;
@@ -229,9 +236,8 @@ public class ManagementApiClient implements DisposableBean
 		// Without timeouts a stalled Adyen call holds a Backoffice request thread indefinitely.
 		// The JDK client rather than HttpURLConnection: the latter cannot send PATCH.
 		this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(connectTimeoutMs)).build();
-		final JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
-		factory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
-		this.restTemplate = new RestTemplate(factoryDecorator.apply(factory));
+		this.readTimeoutMs = readTimeoutMs;
+		this.restTemplate = new RestTemplate(factoryDecorator.apply(this::createRequest));
 	}
 
 	/** For tests: answers come from the given template instead of the network. */
@@ -239,6 +245,7 @@ public class ManagementApiClient implements DisposableBean
 	{
 		this.restTemplate = restTemplate;
 		this.httpClient = null;
+		this.readTimeoutMs = DEFAULT_READ_TIMEOUT_MS;
 	}
 
 	/** Releases the JDK client's selector thread and connections when the Spring context closes. */
@@ -264,7 +271,10 @@ public class ManagementApiClient implements DisposableBean
 		return forStore(store, HttpMethod.GET, path, null);
 	}
 
-	/** A GET whose retries end at the caller's deadline, if that is shorter than the client's own. */
+	/**
+	 * A GET that ends at the caller's deadline or the client's own, whichever is shorter: retries stop there and an
+	 * attempt gets no more than the time that is left (at least {@link #MINIMAL_ATTEMPT_MS}).
+	 */
 	public Response get(final BaseStoreModel store, final String path, final long overallDeadlineMs)
 	{
 		return forStore(store, HttpMethod.GET, path, null, Math.min(overallDeadlineMs, this.overallDeadlineMs));
@@ -287,11 +297,12 @@ public class ManagementApiClient implements DisposableBean
 
 	private Response forStore(final BaseStoreModel store, final HttpMethod method, final String path, final Object body)
 	{
-		return forStore(store, method, path, body, overallDeadlineMs);
+		return forStore(store, method, path, body, null);
 	}
 
-	private Response forStore(final BaseStoreModel store, final HttpMethod method, final String path, final Object body,
-			final long deadlineMs)
+	/** {@code callerDeadlineMs}: null for the client's own deadline, which does not cut a running attempt. */
+	protected Response forStore(final BaseStoreModel store, final HttpMethod method, final String path, final Object body,
+			final Long callerDeadlineMs)
 	{
 		final String key = StringUtils.trimToNull(store.getAdyenManagementApiKey());
 		if (key == null)
@@ -302,7 +313,9 @@ public class ManagementApiClient implements DisposableBean
 			return new Response(Map.of(), Failure.NO_KEY, 0,
 					new ProviderError(ErrorCode.PROVIDER_MISCONFIGURED, Provider.ADYEN, null, null), detail);
 		}
-		return execute(endpointFor(store) + path, method, body, key, deadlineMs);
+		final String url = endpointFor(store) + path;
+		return callerDeadlineMs == null ? execute(url, method, body, key)
+				: execute(url, method, body, key, callerDeadlineMs, true);
 	}
 
 	/**
@@ -338,15 +351,15 @@ public class ManagementApiClient implements DisposableBean
 	/** One call with the retry policy: GET only, bounded in attempts and in total time, honouring Retry-After. */
 	protected Response execute(final String url, final HttpMethod method, final Object body, final String apiKey)
 	{
-		return execute(url, method, body, apiKey, overallDeadlineMs);
+		return execute(url, method, body, apiKey, overallDeadlineMs, false);
 	}
 
 	protected Response execute(final String url, final HttpMethod method, final Object body, final String apiKey,
-			final long deadlineMs)
+			final long deadlineMs, final boolean cutsAttempts)
 	{
 		final long startedAt = clock.getAsLong();
 		int attempt = 1;
-		Response response = exchange(url, method, body, apiKey);
+		Response response = attempt(url, method, body, apiKey, cutsAttempts ? deadlineMs : readTimeoutMs);
 		while (HttpMethod.GET.equals(method) && attempt < maxAttempts && retryable(response))
 		{
 			final String advisedHeader = response.error() == null ? null : response.error().retryAfter();
@@ -375,9 +388,39 @@ public class ManagementApiClient implements DisposableBean
 				return response;
 			}
 			attempt++;
-			response = exchange(url, method, body, apiKey);
+			response = attempt(url, method, body, apiKey,
+					cutsAttempts ? deadlineMs - (clock.getAsLong() - startedAt) : readTimeoutMs);
 		}
 		return response;
+	}
+
+	/** One attempt that may last no longer than {@code timeoutMs} (never more than the read timeout). */
+	protected Response attempt(final String url, final HttpMethod method, final Object body, final String apiKey,
+			final long timeoutMs)
+	{
+		attemptTimeoutMs.set(Math.max(MINIMAL_ATTEMPT_MS, timeoutMs));
+		try
+		{
+			return exchange(url, method, body, apiKey);
+		}
+		finally
+		{
+			attemptTimeoutMs.remove();
+		}
+	}
+
+	/** The read timeout, or less when the caller's deadline leaves less for this attempt. */
+	protected long currentTimeoutMs()
+	{
+		final Long limit = attemptTimeoutMs.get();
+		return limit == null ? readTimeoutMs : Math.min(limit, readTimeoutMs);
+	}
+
+	protected ClientHttpRequest createRequest(final URI uri, final HttpMethod method) throws IOException
+	{
+		final JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+		factory.setReadTimeout(Duration.ofMillis(currentTimeoutMs()));
+		return factory.createRequest(uri, method);
 	}
 
 	/** A timeout, a refused connection, a 5xx or a 429. Anything else (401, 403, 404, 422, a bad URL) will not change. */
@@ -444,6 +487,7 @@ public class ManagementApiClient implements DisposableBean
 		{
 			headers.setContentType(MediaType.APPLICATION_JSON);
 		}
+		final long sentAt = System.nanoTime();
 		try
 		{
 			return Response.of(restTemplate.exchange(url, method, new HttpEntity<>(body, headers), Map.class).getBody());
@@ -479,6 +523,13 @@ public class ManagementApiClient implements DisposableBean
 		}
 		catch (final RestClientException e)
 		{
+			if (Duration.ofNanos(System.nanoTime() - sentAt).toMillis() >= currentTimeoutMs())
+			{
+				// Spring closes a body that is still arriving at the timeout and reports no timeout for it.
+				logLine(true, "Adyen did not finish answering {} {} in time.", method, pathOf(url));
+				return new Response(Map.of(), Failure.UNREACHABLE, 0,
+						new ProviderError(ErrorCode.PROVIDER_TIMEOUT, Provider.ADYEN, null, null));
+			}
 			logLine(true, "Adyen call {} {} failed ({}).", method, pathOf(url), e.getClass().getSimpleName());
 			return Response.failed(Failure.REJECTED, 0);
 		}

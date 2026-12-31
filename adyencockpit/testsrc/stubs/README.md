@@ -90,7 +90,8 @@ guard. Retry rules of a GET, as the tests pin them:
   is returned at once and keeps the advised value.
 - Overall deadline of 40 s (`setOverallDeadlineMs`): no further attempt or sleep is started when the wait
   plus a minimal attempt (1 s) would pass it. The reason is the Backoffice request thread and a typical 60 s
-  proxy timeout. It bounds the start of attempts; a running attempt can last up to the read timeout.
+  proxy timeout. It bounds the start of attempts; a running attempt can last up to the read timeout. A
+  caller's own shorter deadline (the merchant search) also cuts a running attempt.
 - POST, PATCH and DELETE are sent exactly once.
 
 Log claim: no line the client passes to its `logLine` hook contains the key (captured through that hook),

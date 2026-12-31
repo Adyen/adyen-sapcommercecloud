@@ -113,6 +113,8 @@ public class MerchantHintsTest
 				codes(merchant("manual", "aaa-StubCompany"), store(Boolean.FALSE, null, Boolean.FALSE)));
 		assertEquals(List.of(MerchantHint.LIVE_PREFIX_MISMATCH),
 				codes(merchant("manual", "aaa-StubCompany"), store(Boolean.FALSE, "  ", Boolean.FALSE)));
+		assertEquals("no mode counts as live", List.of(MerchantHint.LIVE_PREFIX_MISMATCH),
+				codes(merchant("manual", "aaa-StubCompany"), store(Boolean.FALSE, null, null)));
 	}
 
 	@Test
@@ -123,8 +125,6 @@ public class MerchantHintsTest
 				codes(merchant("manual", "aaa", "bbb"), store(Boolean.FALSE, "BBB", Boolean.FALSE)));
 		assertEquals("a test store needs no prefix", List.of(),
 				codes(merchant("manual", "aaa-StubCompany"), store(Boolean.FALSE, null, Boolean.TRUE)));
-		assertEquals("no mode counts as test", List.of(),
-				codes(merchant("manual", "aaa-StubCompany"), store(Boolean.FALSE, null, null)));
 		assertEquals("the merchant has no live prefix", List.of(),
 				codes(merchant("manual"), store(Boolean.FALSE, "bbb", Boolean.FALSE)));
 		assertEquals("a blank live prefix is no prefix", List.of(), codes(merchant("manual", " ", null), store(Boolean.FALSE, "bbb", Boolean.FALSE)));

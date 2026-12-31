@@ -365,7 +365,8 @@ public class DefaultAccountServiceTest
 			final MerchantPage result = service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of());
 
 			assertTrue(code.name(), result.truncated());
-			assertEquals(code.name(), MerchantPage.TIME, result.truncatedReason());
+			assertEquals(code.name(), code == ErrorCode.PROVIDER_TIMEOUT ? MerchantPage.TIME : MerchantPage.PROVIDER,
+					result.truncatedReason());
 			assertEquals(code.name(), Long.valueOf(100), result.page().totalItems());
 		}
 	}
@@ -382,7 +383,7 @@ public class DefaultAccountServiceTest
 
 			final MerchantPage result = service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of());
 
-			assertEquals(MerchantPage.TIME, result.truncatedReason());
+			assertEquals(MerchantPage.PROVIDER, result.truncatedReason());
 			assertEquals(Long.valueOf(100), result.page().totalItems());
 		}
 	}
@@ -444,7 +445,7 @@ public class DefaultAccountServiceTest
 		final MerchantPage result = service.merchants(store("us", "k", Boolean.TRUE), FIRST, "stub", List.of());
 
 		assertEquals("page 2 is tried once", 2, client.calls().size());
-		assertEquals(MerchantPage.TIME, result.truncatedReason());
+		assertEquals(MerchantPage.PROVIDER, result.truncatedReason());
 	}
 
 	@Test
@@ -529,7 +530,9 @@ public class DefaultAccountServiceTest
 	{
 		serve(call -> FakeManagementApiClient.ok(Map.of("id", "StubMerchantA", "captureDelay", "manual")));
 
-		assertEquals(1, service.merchant(storeOf("stubmerchanta"), "StubMerchantA").hints().size());
+		assertEquals(1, service.merchant(storeOf(" StubMerchantA "), "StubMerchantA").hints().size());
+		assertEquals("merchant account codes are case-sensitive", List.of(),
+				service.merchant(storeOf("stubmerchanta"), "StubMerchantA").hints());
 		assertEquals("another merchant of the company", List.of(), service.merchant(storeOf("StubMerchantB"), "StubMerchantA").hints());
 		assertEquals("a store with no merchant account", List.of(), service.merchant(storeOf(null), "StubMerchantA").hints());
 		assertEquals(List.of(), service.merchant(storeOf(" "), "StubMerchantA").hints());

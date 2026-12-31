@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.adyen.cockpit.access.CockpitStoreMode;
 import com.adyen.cockpit.account.dto.AdyenStore;
 import com.adyen.cockpit.account.dto.DataCenter;
 import com.adyen.cockpit.account.dto.Merchant;
@@ -83,7 +84,7 @@ public class DefaultAccountService implements AccountService
 				{
 					throw e;
 				}
-				truncatedReason = MerchantPage.TIME;
+				truncatedReason = e.code() == ErrorCode.PROVIDER_TIMEOUT ? MerchantPage.TIME : MerchantPage.PROVIDER;
 				break;
 			}
 			final List<Merchant> items = items(body, Merchant.class);
@@ -142,7 +143,7 @@ public class DefaultAccountService implements AccountService
 		return contains(merchant.id(), needle) || contains(merchant.name(), needle) || contains(merchant.merchantCity(), needle);
 	}
 
-	private static boolean contains(final String value, final String lowerCaseNeedle)
+	protected boolean contains(final String value, final String lowerCaseNeedle)
 	{
 		return value != null && value.toLowerCase(Locale.ROOT).contains(lowerCaseNeedle);
 	}
@@ -154,7 +155,7 @@ public class DefaultAccountService implements AccountService
 		final Merchant merchant = convert(body, Merchant.class);
 		// The hints compare with this store's configuration, so they only fit its own merchant account.
 		final boolean own = StringUtils.isNotBlank(store.getAdyenMerchantAccount())
-				&& store.getAdyenMerchantAccount().trim().equalsIgnoreCase(merchantId.trim());
+				&& store.getAdyenMerchantAccount().trim().equals(merchantId.trim());
 		return new MerchantDetails(merchant, own ? hints(merchant, store) : List.of());
 	}
 
@@ -246,7 +247,7 @@ public class DefaultAccountService implements AccountService
 		final String prefix = StringUtils.trimToNull(store.getAdyenAPIEndpointPrefix());
 		if (prefix == null)
 		{
-			return Boolean.FALSE.equals(store.getAdyenTestMode())
+			return !CockpitStoreMode.isTest(store)
 					? new MerchantHint(MerchantHint.LIVE_PREFIX_MISMATCH,
 							"This store is live but has no live endpoint prefix; the merchant account's is '" + live.get(0) + "'.")
 					: null;

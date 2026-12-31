@@ -36,7 +36,7 @@ export interface MerchantDetails {
   hints: MerchantHint[];
 }
 
-export type TruncatedReason = 'LIMIT' | 'TIME';
+export type TruncatedReason = 'LIMIT' | 'TIME' | 'PROVIDER';
 
 /** `truncated` is only true for a search or status filter that stopped early. */
 export interface MerchantPage {

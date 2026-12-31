@@ -213,6 +213,14 @@ describe('MerchantsPage', () => {
     expect(text).not.toContain('first 1000');
   });
 
+  it('says that Adyen stopped answering when that cut the search short', async () => {
+    backend.truncated = { reason: 'PROVIDER', scanLimit: 1000 };
+    const opened = await openPage(backend, URL, MerchantsPage);
+    await typeInto(opened, 'Search', 'stub');
+
+    expect(opened.root.querySelector('b-alert')?.textContent).toContain('Adyen stopped answering');
+  });
+
   it('shows no truncation warning for a complete answer', async () => {
     const { root } = await openPage(backend, URL, MerchantsPage);
 

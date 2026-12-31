@@ -11,6 +11,15 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.function.Function;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -20,6 +29,7 @@ import com.adyen.cockpit.account.dto.Merchant;
 import com.adyen.cockpit.account.dto.MerchantDetails;
 import com.adyen.cockpit.account.dto.MerchantHint;
 import com.adyen.cockpit.account.dto.PaymentMethodSetting;
+import com.adyen.cockpit.api.ErrorCode;
 import com.adyen.cockpit.api.page.Page;
 import com.adyen.cockpit.api.page.PageRequest;
 import com.adyen.cockpit.setup.ManagementApiClient;
@@ -57,7 +67,7 @@ public class AccountStubContractTest
 		store = mock(BaseStoreModel.class);
 		when(store.getUid()).thenReturn("us");
 		when(store.getAdyenManagementApiKey()).thenReturn("stub-key-for-contract-tests");
-		when(store.getAdyenMerchantAccount()).thenReturn("stubmerchanta");
+		when(store.getAdyenMerchantAccount()).thenReturn("StubMerchantA");
 		when(store.getAdyenTestMode()).thenReturn(Boolean.FALSE);
 		when(store.getAdyenImmediateCapture()).thenReturn(Boolean.FALSE);
 		when(store.getAdyenAPIEndpointPrefix()).thenReturn("stub1a2b3c4d5e-StubCompany");
@@ -125,6 +135,94 @@ public class AccountStubContractTest
 		assertEquals(List.of("BL0000000000000000000001"), eleventh.businessLineIds());
 		assertEquals("SC0000000000000000000001", eleventh.splitConfiguration().splitConfigurationId());
 		assertEquals("stub-ext-11", eleventh.externalReferenceId());
+	}
+
+	@Test
+	public void aCallersDeadlineCutsARunningAttempt()
+	{
+		stub.profile("timeout");
+
+		assertTrue("the stub answers after 1.5 s, within the read timeout", client.get(store, "/merchants").ok());
+		assertEquals(ErrorCode.PROVIDER_TIMEOUT, client.get(store, "/merchants", 1_000).error().code());
+	}
+
+	@Test
+	public void aBodyStillArrivingAtTheDeadlineIsATimeoutNotARefusal() throws Exception
+	{
+		answering(call ->
+		{
+			call.sendResponseHeaders(200, 0);
+			call.getResponseBody().write("{\"data\":[".getBytes(StandardCharsets.UTF_8));
+			call.getResponseBody().flush();
+			pause(2_500);
+		}, slow -> assertEquals(ErrorCode.PROVIDER_TIMEOUT, slow.get(store, "/merchants", 1_000).error().code()));
+	}
+
+	@Test
+	public void aRetriedAttemptGetsOnlyTheTimeThatIsLeft() throws Exception
+	{
+		final AtomicInteger calls = new AtomicInteger();
+		answering(call ->
+		{
+			pause(calls.incrementAndGet() == 1 ? 1_500 : 4_000);
+			call.sendResponseHeaders(500, -1);
+		}, slow ->
+		{
+			final long startedAt = System.nanoTime();
+			assertEquals(ErrorCode.PROVIDER_TIMEOUT, slow.get(store, "/merchants", 3_000).error().code());
+			final long tookMs = (System.nanoTime() - startedAt) / 1_000_000;
+			assertEquals(2, calls.get());
+			assertTrue("took " + tookMs + " ms", tookMs < 4_000);
+		});
+	}
+
+	@Test
+	public void aCallersDeadlineCutsAnAttemptAlsoWhenTheClientsOwnIsShorter()
+	{
+		stub.profile("timeout");
+		client.setOverallDeadlineMs(1_000);
+
+		assertEquals(ErrorCode.PROVIDER_TIMEOUT, client.get(store, "/merchants", 25_000).error().code());
+	}
+
+	private static void pause(final long millis)
+	{
+		try
+		{
+			Thread.sleep(millis);
+		}
+		catch (final InterruptedException e)
+		{
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	/** Runs the check with a client whose requests the handler answers, for what the stub mappings cannot express. */
+	private void answering(final HttpHandler handler, final Consumer<ManagementApiClient> check) throws IOException
+	{
+		final HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		final ExecutorService threads = Executors.newCachedThreadPool();
+		server.setExecutor(threads);
+		server.createContext("/", handler);
+		server.start();
+		final ManagementApiClient slow = new ManagementApiClient(1_000, 10_000, LoopbackGuard::wrap)
+		{
+			@Override
+			public String endpointFor(final BaseStoreModel any)
+			{
+				return "http://127.0.0.1:" + server.getAddress().getPort() + "/v3";
+			}
+		};
+		try
+		{
+			check.accept(slow);
+		}
+		finally
+		{
+			server.stop(0);
+			threads.shutdownNow();
+			slow.destroy();
+		}
 	}
 
 	@Test

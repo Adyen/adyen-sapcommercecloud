@@ -11,7 +11,7 @@
 //  - POST /setup/provision: with a `storefrontOrigin` that contains "fail" the run is partial (422).
 //  - Status codes follow the servlet: unknown store 404 on the GETs (merchant-accounts and the account routes), 400 on the writes;
 //    unmet preconditions and bad input 422 REQUEST_REJECTED; 413 over 64 KiB.
-//  - Account browser: `q=limit` / `q=slow` answer a truncated list; StubMerchant01 carries both hints;
+//  - Account browser: `q=limit` / `q=slow` / `q=down` answer a truncated list; StubMerchant01 carries both hints;
 //    StubMerchantForbidden and StubMerchantMissing answer 502; a store without a key answers 422 STORE_NOT_CONNECTED.
 //    StubMerchant02's payment method settings report a type that could not be loaded.
 //  - Writes need Content-Type: application/json, as on the real servlet (415 otherwise).
@@ -113,7 +113,7 @@ const routes = [
     accountStore(query);
     const q = (query.get('q') ?? '').trim().toLowerCase();
     const status = (query.get('status') ?? '').trim().toLowerCase();
-    const truncatedBy = q === 'limit' ? 'LIMIT' : q === 'slow' ? 'TIME' : null;
+    const truncatedBy = q === 'limit' ? 'LIMIT' : q === 'slow' ? 'TIME' : q === 'down' ? 'PROVIDER' : null;
     const found = accountMerchants.filter((m) =>
       (!status || m.status.toLowerCase() === status) &&
       (truncatedBy || !q || [m.id, m.name, m.merchantCity].some((v) => includes(v, q))));
