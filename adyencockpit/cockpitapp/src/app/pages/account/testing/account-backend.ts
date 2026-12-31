@@ -3,6 +3,7 @@ import { Observable, Subject, of, switchMap, take, throwError } from 'rxjs';
 
 import { AdyenStore, DataCenter, Merchant, MerchantHint, PaymentMethodSetting, TruncatedReason } from '../../../core/account.types';
 import { ApiError } from '../../../core/api-error';
+import { PERMISSION } from '../../../core/permissions';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
@@ -30,7 +31,9 @@ export class AccountBackend {
     setting('PM02', 'ideal', true, true, 'valid', ['EUR'], ['NL'], ['ST0001'], 'BL01'),
     setting('PM03', 'paypal', false, true, 'pending', ['EUR', 'GBP'], ['NL', 'GB'], ['ST0003'], 'BL02'),
   ];
+  /** Holds the permission to connect stores. */
   admin = false;
+  storeLimited = false;
   baseStores = [{ uid: 'us', configured: true }, { uid: 'bare', configured: false }];
   typesWithErrors: string[] = [];
   hints: MerchantHint[] = [];
@@ -82,7 +85,13 @@ export class AccountBackend {
     };
     let match: RegExpExecArray | null;
     if (url === 'api/bootstrap') {
-      return ok({ user: 'viewer', admin: this.admin, stores: this.baseStores });
+      return ok({
+        user: 'viewer',
+        admin: false,
+        permissions: [PERMISSION.read, ...(this.admin ? [PERMISSION.credentials] : [])],
+        storeLimited: this.storeLimited,
+        stores: this.baseStores,
+      });
     }
     if (url === 'api/account/merchants') {
       const q = params.get('q')?.toLowerCase();

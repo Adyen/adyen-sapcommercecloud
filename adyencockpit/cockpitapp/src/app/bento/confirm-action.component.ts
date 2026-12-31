@@ -89,7 +89,7 @@ export class BConfirmAction {
   readonly open = model(false);
   readonly title = input.required<string>();
   readonly consequences = input<string[]>([]);
-  /** The store is live (`adyenTestMode` is false): its name must be retyped. */
+  /** The store is live (`adyenTestMode` is not true): its name must be retyped. */
   readonly live = input(false);
   /** The store name to retype. Passed in, never derived here. */
   readonly retypeText = input('');

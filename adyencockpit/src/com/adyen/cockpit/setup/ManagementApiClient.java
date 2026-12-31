@@ -1,5 +1,6 @@
 package com.adyen.cockpit.setup;
 
+import com.adyen.cockpit.access.CockpitStoreMode;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.net.http.HttpClient;
@@ -8,6 +9,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.LongSupplier;
 import java.util.function.UnaryOperator;
 
@@ -108,10 +110,13 @@ public class ManagementApiClient implements DisposableBean
 			return endpoint;
 		}
 
-		/** A store in test mode talks to test and a live store to live; a store with no mode is treated as test. */
+		/**
+		 * A store in test mode talks to test and a live store to live. A store with no mode is live, as in
+		 * adyenv6core, which sends its payments to live (see {@link CockpitStoreMode}).
+		 */
 		public static Environment of(final BaseStoreModel store)
 		{
-			return Boolean.FALSE.equals(store.getAdyenTestMode()) ? LIVE : TEST;
+			return CockpitStoreMode.isTest(Objects.requireNonNull(store, "store")) ? TEST : LIVE;
 		}
 	}
 
@@ -300,7 +305,10 @@ public class ManagementApiClient implements DisposableBean
 		return execute(endpointFor(store) + path, method, body, key, deadlineMs);
 	}
 
-	/** The endpoint of the environment the store's test mode names. */
+	/**
+	 * The endpoint of the environment the store's test mode names. Override it together with the servlet's
+	 * live-store check and the setup service's {@code isTestStore} to read test mode differently.
+	 */
 	public String endpointFor(final BaseStoreModel store)
 	{
 		return Environment.of(store).endpoint();

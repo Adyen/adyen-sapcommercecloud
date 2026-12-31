@@ -22,11 +22,106 @@ final class ServletTestSupport
 	{
 	}
 
+	/** The public Backoffice origin the default test policy allows. */
+	static final String ALLOWED_ORIGIN = "https://backoffice.example.com";
+
+	/** A policy whose allowlist is the given comma separated text, as {@code adyencockpit.security.allowedOrigins}. */
+	static CockpitOriginPolicy policy(final String allowedOrigins)
+	{
+		final CockpitOriginPolicy policy = new CockpitOriginPolicy();
+		policy.setConfigurationService(configurationService(allowedOrigins));
+		return policy;
+	}
+
+	static de.hybris.platform.servicelayer.config.ConfigurationService configurationService(final String allowedOrigins)
+	{
+		final de.hybris.platform.servicelayer.config.ConfigurationService configurationService = org.mockito.Mockito
+				.mock(de.hybris.platform.servicelayer.config.ConfigurationService.class);
+		final org.apache.commons.configuration2.Configuration configuration = org.mockito.Mockito
+				.mock(org.apache.commons.configuration2.Configuration.class);
+		org.mockito.Mockito.when(configurationService.getConfiguration()).thenReturn(configuration);
+		org.mockito.Mockito.when(configuration.getString(CockpitOriginPolicy.PROPERTY, "")).thenReturn(allowedOrigins);
+		return configurationService;
+	}
+
 	static AdyenCockpitApiServlet servlet(final CockpitRouteRegistry registry)
 	{
+		return servlet(registry, policy(ALLOWED_ORIGIN), anyStoreIsATestStore());
+	}
+
+	/** A user with no stores assigned, to themselves or to any group. */
+	static de.hybris.platform.core.model.user.UserModel userWithStores(
+			final de.hybris.platform.store.BaseStoreModel... stores)
+	{
+		final de.hybris.platform.core.model.user.UserModel user = org.mockito.Mockito
+				.mock(de.hybris.platform.core.model.user.UserModel.class);
+		org.mockito.Mockito.when(user.getAdyenCockpitStores()).thenReturn(new java.util.HashSet<>(java.util.List.of(stores)));
+		return user;
+	}
+
+	/** The assignment service as in production, over a user service that knows no groups. */
+	static com.adyen.cockpit.access.CockpitStoreAssignmentService assignments()
+	{
+		final de.hybris.platform.servicelayer.user.UserService users = org.mockito.Mockito
+				.mock(de.hybris.platform.servicelayer.user.UserService.class);
+		org.mockito.Mockito.when(users.getAllUserGroupsForUser(org.mockito.ArgumentMatchers.any()))
+				.thenReturn(java.util.Set.of());
+		final com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService service = new com.adyen.cockpit.access.DefaultCockpitStoreAssignmentService();
+		service.setUserService(users);
+		return service;
+	}
+
+	/** Resolves every uid to a store in test mode. */
+	static de.hybris.platform.store.services.BaseStoreService anyStoreIsATestStore()
+	{
+		final de.hybris.platform.store.services.BaseStoreService stores = org.mockito.Mockito
+				.mock(de.hybris.platform.store.services.BaseStoreService.class);
+		final de.hybris.platform.store.BaseStoreModel store = org.mockito.Mockito
+				.mock(de.hybris.platform.store.BaseStoreModel.class);
+		org.mockito.Mockito.when(store.getAdyenTestMode()).thenReturn(Boolean.TRUE);
+		org.mockito.Mockito.when(stores.getBaseStoreForUid(org.mockito.ArgumentMatchers.anyString())).thenReturn(store);
+		return stores;
+	}
+
+	/** @param stores answers store lookups */
+	static AdyenCockpitApiServlet servlet(final CockpitRouteRegistry registry, final CockpitOriginPolicy policy,
+			final de.hybris.platform.store.services.BaseStoreService stores)
+	{
+		return servlet(registry, policy, stores, userWithStores());
+	}
+
+	static AdyenCockpitApiServlet servlet(final CockpitRouteRegistry registry, final CockpitOriginPolicy policy,
+			final de.hybris.platform.store.services.BaseStoreService stores,
+			final de.hybris.platform.core.model.user.UserModel user)
+	{
+		final com.adyen.cockpit.access.CockpitStoreAssignmentService assignments = assignments();
 		return new AdyenCockpitApiServlet()
 		{
 			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected com.adyen.cockpit.access.CockpitStoreAssignmentService assignmentService()
+			{
+				return assignments;
+			}
+
+			@Override
+			protected de.hybris.platform.core.model.user.UserModel currentUser()
+			{
+				return user;
+			}
+
+			@Override
+			protected CockpitOriginPolicy originPolicy()
+			{
+				return policy;
+			}
+
+			@Override
+			protected de.hybris.platform.store.services.BaseStoreService baseStoreService()
+			{
+				return stores;
+			}
 
 			@Override
 			protected com.adyen.cockpit.api.CockpitAccess access()

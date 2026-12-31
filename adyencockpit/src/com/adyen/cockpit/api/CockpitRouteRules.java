@@ -11,11 +11,22 @@ import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * The rules every route must meet (ADR 0002). The registry applies them at registration and the
+ * The rules every route of the cockpit API must meet. The registry applies them at registration and the
  * architecture test applies them to the routes of the Spring configuration, so one definition serves both.
  */
 public class CockpitRouteRules
 {
+	private Set<String> testStoreOnlyPermissions = Set.of();
+
+	/**
+	 * The permissions a store-limited user may use on a test store only (see {@code CockpitAccess}). A write
+	 * route with one of them must be store-scoped, or the servlet cannot apply the rule and refuses every call.
+	 */
+	public void setTestStoreOnlyPermissions(final Set<String> testStoreOnlyPermissions)
+	{
+		this.testStoreOnlyPermissions = testStoreOnlyPermissions == null ? Set.of() : testStoreOnlyPermissions;
+	}
+
 	/** One message per broken rule, empty when the routes are fine. */
 	public List<String> violations(final Collection<? extends CockpitRoute> routes)
 	{
@@ -55,6 +66,27 @@ public class CockpitRouteRules
 			{
 				own.add(describe(route) + " is dangerous but not a write route");
 			}
+			// The live-store rule needs the store: without it the servlet cannot tell a live store from a test one.
+			if (route.dangerous() && StringUtils.isBlank(route.storeVariable()))
+			{
+				own.add(describe(route) + " is dangerous but declares no store variable");
+			}
+			// The servlet reads the store uid from the path variable of that name; a name that is not in the path
+			// would resolve no store and leave the route without its store checks.
+			if (route.storeVariable() != null && route.storeVariable().isBlank())
+			{
+				own.add(describe(route) + " declares a blank store variable");
+			}
+			if (route.write() && route.permission() != null && testStoreOnlyPermissions.contains(route.permission())
+					&& StringUtils.isBlank(route.storeVariable()))
+			{
+				own.add(describe(route) + " needs a test-store-only permission but declares no store variable");
+			}
+			if (StringUtils.isNotBlank(route.storeVariable()) && !pathHasVariable(route))
+			{
+				own.add(describe(route) + " declares store variable '" + route.storeVariable()
+						+ "' which is not a {variable} segment of its path");
+			}
 			if (!own.isEmpty())
 			{
 				broken.put(route, own);
@@ -91,6 +123,11 @@ public class CockpitRouteRules
 			}
 		}
 		return ordered;
+	}
+
+	protected boolean pathHasVariable(final CockpitRoute route)
+	{
+		return CockpitRouteRegistry.segments(route.path()).contains("{" + route.storeVariable() + "}");
 	}
 
 	/** Method plus path with every variable name erased: {@code /a/{x}} and {@code /a/{y}} are one route. */

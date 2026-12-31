@@ -27,19 +27,24 @@ import com.adyen.cockpit.account.routes.AccountMerchantsRoute;
 import com.adyen.cockpit.account.routes.AccountPaymentMethodSettingRoute;
 import com.adyen.cockpit.account.routes.AccountPaymentMethodSettingsRoute;
 import com.adyen.cockpit.account.routes.AccountStoresRoute;
+import com.adyen.cockpit.api.CockpitPermissions;
 import com.adyen.cockpit.setup.ManagementApiClient;
 import com.adyen.cockpit.stubs.LoopbackGuard;
 import com.adyen.cockpit.stubs.StubServer;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import de.hybris.bootstrap.annotations.UnitTest;
+import de.hybris.platform.core.model.user.UserModel;
+import de.hybris.platform.servicelayer.exceptions.AmbiguousIdentifierException;
+import de.hybris.platform.servicelayer.exceptions.UnknownIdentifierException;
+import de.hybris.platform.servicelayer.user.UserService;
 import de.hybris.platform.store.BaseStoreModel;
 import de.hybris.platform.store.services.BaseStoreService;
 
 @UnitTest
 public class AccountRoutesServletTest
 {
-	private static final String VIEWER = "ROLE_CUSTOMERMANAGERGROUP";
+	private static final String VIEWER = CockpitPermissions.VIEWER_AUTHORITY;
 	private static final String[] ROUTES = { "/account/merchants?store=us", "/account/merchants/StubMerchantA?store=us",
 			"/account/merchants/StubMerchantA/stores?store=us", "/account/merchants/StubMerchantA/payment-method-settings?store=us",
 			"/account/merchants/StubMerchantA/payment-method-settings/PM000000000000000000000001?store=us" };
@@ -47,6 +52,7 @@ public class AccountRoutesServletTest
 	private StubServer stub;
 	private ManagementApiClient client;
 	private BaseStoreService stores;
+	private UserService users;
 	private AdyenCockpitApiServlet servlet;
 
 	@Before
@@ -66,7 +72,8 @@ public class AccountRoutesServletTest
 		final DefaultAccountService service = new DefaultAccountService();
 		service.setManagementApiClient(client);
 		stores = mock(BaseStoreService.class);
-		when(stores.getBaseStoreForUid("nowhere")).thenThrow(new IllegalArgumentException("no such store"));
+		users = mock(UserService.class);
+		when(stores.getBaseStoreForUid("nowhere")).thenThrow(new UnknownIdentifierException("no such store"));
 		register("us", "key-of-us");
 		register("eu", "key-of-eu");
 		register("bare", null);
@@ -92,6 +99,8 @@ public class AccountRoutesServletTest
 	{
 		route.setAccountService(service);
 		route.setBaseStoreService(stores);
+		route.setAssignmentService(ServletTestSupport.assignments());
+		route.setUserService(users);
 		return route;
 	}
 
@@ -122,7 +131,7 @@ public class AccountRoutesServletTest
 	// ---- viewers
 
 	@Test
-	public void aSignedInUserWhoIsNotAnAdministratorReadsEveryAccountRoute() throws IOException
+	public void aViewerReadsEveryAccountRoute() throws IOException
 	{
 		for (final String route : ROUTES)
 		{
@@ -137,8 +146,57 @@ public class AccountRoutesServletTest
 	{
 		SecurityContextHolder.clearContext();
 
-		assertEquals(403, request(ROUTES[0]).getStatus());
+		assertEquals(401, request(ROUTES[0]).getStatus());
 		assertTrue(stub.requests().isEmpty());
+	}
+
+	@Test
+	public void aBackofficeUserWithoutACockpitRoleIsRefusedOnEveryRoute() throws IOException
+	{
+		signIn("ROLE_CUSTOMERMANAGERGROUP");
+
+		for (final String route : ROUTES)
+		{
+			assertRefused(route, "PERMISSION_DENIED");
+		}
+		assertTrue(stub.requests().isEmpty());
+	}
+
+	@Test
+	public void aConfiguratorReadsOnlyAssignedStoresAndCannotTellUnknownOnesApart() throws IOException
+	{
+		signIn(CockpitPermissions.CONFIG_AUTHORITY);
+		final BaseStoreModel assigned = stores.getBaseStoreForUid("us");
+		final UserModel configurator = ServletTestSupport.userWithStores(assigned);
+		when(users.getCurrentUser()).thenReturn(configurator);
+
+		for (final String route : ROUTES)
+		{
+			assertRefused(route.replace("store=us", "store=eu"), "STORE_NOT_ASSIGNED");
+			assertRefused(route.replace("store=us", "store=nowhere"), "STORE_NOT_ASSIGNED");
+			assertRefused(route.replace("store=us", "store=bare"), "STORE_NOT_ASSIGNED");
+		}
+		assertTrue(stub.requests().isEmpty());
+		for (final String route : ROUTES)
+		{
+			assertEquals(route, 200, request(route).getStatus());
+		}
+	}
+
+	@Test
+	public void anAmbiguousStoreIsAServerErrorNotAnUnknownStore() throws IOException
+	{
+		when(stores.getBaseStoreForUid("twice")).thenThrow(new AmbiguousIdentifierException("two stores"));
+
+		assertEquals(500, request("/account/merchants?store=twice").getStatus());
+	}
+
+	private void assertRefused(final String route, final String code) throws IOException
+	{
+		final MockHttpServletResponse response = request(route);
+
+		assertEquals(route, 403, response.getStatus());
+		assertEquals(route, code, json(response).get("code").asText());
 	}
 
 	// ---- the store the request names

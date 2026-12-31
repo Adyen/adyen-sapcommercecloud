@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { catchError, filter, map, of } from 'rxjs';
+import { filter } from 'rxjs';
 
 import { BIcon } from './bento';
-import { CockpitApiService } from './core/cockpit-api.service';
+import { LOADING_MESSAGE, PERMISSION, Permissions } from './core/permissions';
+import { NoRoleScreen } from './pages/no-role.screen';
 
 interface NavItem {
   label: string;
@@ -12,6 +13,8 @@ interface NavItem {
   path: string;
   /** False also selects the entry on every page below its path. Default true. */
   exact?: boolean;
+  /** Shown only to a user holding this permission. */
+  requires?: string;
 }
 
 interface NavSection {
@@ -22,7 +25,7 @@ interface NavSection {
 /** The Customer Area frame: top bar split at the sidebar edge, navigation drawer, then the page. */
 @Component({
   selector: 'adyen-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, BIcon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BIcon, NoRoleScreen],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="app">
@@ -60,7 +63,7 @@ interface NavSection {
       <div class="b-drawer app__content">
         <aside class="b-drawer__drawer" aria-label="Main navigation">
           <div class="app-sidebar__navigation">
-            @for (section of navigation; track section.title) {
+            @for (section of visibleNavigation(); track section.title) {
               <nav class="b-navigation-menu" [attr.aria-label]="section.title">
                 <div class="b-navigation-menu__header">
                   <p class="b-typography b-navigation-menu__title b-typography--caption b-typography--caption-stronger">{{ section.title }}</p>
@@ -82,7 +85,13 @@ interface NavSection {
           </div>
         </aside>
         <main class="b-drawer__page">
-          <router-outlet />
+          @if (loading()) {
+            <p class="b-typography b-typography--body b-typography--secondary" role="status">{{ loadingMessage }}</p>
+          } @else if (noRole()) {
+            <adyen-no-role-screen />
+          } @else {
+            <router-outlet />
+          }
         </main>
       </div>
     </div>
@@ -98,22 +107,30 @@ export class AppComponent {
       title: 'Pages',
       items: [
         { label: 'Overview', icon: 'home', path: '/' },
-        { label: 'Connect Adyen', icon: 'key', path: '/setup' },
+        { label: 'Connect Adyen', icon: 'key', path: '/setup', requires: PERMISSION.credentials },
       ],
     },
-    { title: 'Account', items: [{ label: 'Merchants', icon: 'store', path: '/account', exact: false }] },
+    { title: 'Account', items: [{ label: 'Merchants', icon: 'store', path: '/account', exact: false, requires: PERMISSION.read }] },
     { title: 'Design system', items: [{ label: 'Components', icon: 'grid', path: '/components' }] },
   ];
 
-  // toSignal rethrows a stream error on every read, which would abort rendering of the whole frame.
-  // The page reports a failed bootstrap; the shell just goes without the avatar.
-  protected readonly user = toSignal(
-    inject(CockpitApiService).bootstrap$.pipe(
-      map((b) => b.user),
-      catchError(() => of(null)),
-    ),
-    { initialValue: null },
+  private readonly permissions = inject(Permissions);
+
+  /** A user without the permission does not see the entry; the route itself stays reachable and read-only. */
+  protected readonly visibleNavigation = computed(() =>
+    (this.permissions.noCockpitRole() || this.permissions.status() === 'loading' ? [] : this.navigation).map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.requires || this.permissions.can(item.requires)),
+    })),
   );
+
+  /** No page is rendered for a user without a cockpit role, so none of them can call a route that answers 403. */
+  protected readonly loading = computed(() => this.permissions.status() === 'loading');
+  protected readonly loadingMessage = LOADING_MESSAGE;
+  protected readonly noRole = this.permissions.noCockpitRole;
+
+  // The page reports a failed bootstrap; the shell just goes without the avatar.
+  protected readonly user = this.permissions.user;
 
   private readonly navigated = toSignal(
     this.router.events.pipe(filter((event) => event instanceof NavigationEnd)),

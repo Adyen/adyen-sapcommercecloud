@@ -24,11 +24,12 @@ describe('AccountHomePage', () => {
     await harness.navigateByUrl('/account/us/merchants', MerchantsPage);
     await settle(harness);
     backend.baseStores = [{ uid: 'bare', configured: true }];
+    const before = backend.to(/bootstrap$/).length;
 
     await harness.navigateByUrl('/account', AccountHomePage);
     await settle(harness);
 
-    expect(backend.to(/bootstrap$/).length).toBe(2);
+    expect(backend.to(/bootstrap$/).length).toBe(before + 1);
     expect(harness.routeNativeElement?.querySelector('a[href="/account/bare/merchants"]')).not.toBeNull();
   });
 
@@ -46,6 +47,16 @@ describe('AccountHomePage', () => {
 
     expect(root.querySelector('a[href="/setup"]')).toBeNull();
     expect(root.textContent).toContain('Ask an administrator to connect this store.');
+  });
+
+  it('tells a user without an assigned store so, instead of asking for a new base store', async () => {
+    const backend = new AccountBackend();
+    backend.storeLimited = true;
+    backend.baseStores = [];
+    const { root } = await openPage(backend, '/account', AccountHomePage);
+
+    expect(root.textContent).toContain('No store is assigned to you');
+    expect(root.textContent).not.toContain('Create a base store');
   });
 
   it('carries the title of the menu entry', async () => {

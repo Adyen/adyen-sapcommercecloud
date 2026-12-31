@@ -6,14 +6,17 @@ import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.adyen.cockpit.account.AccountPermissions;
+import com.adyen.cockpit.access.CockpitStoreAssignmentService;
 import com.adyen.cockpit.account.AccountService;
 import com.adyen.cockpit.api.AbstractCockpitRoute;
 import com.adyen.cockpit.api.CockpitApiException;
+import com.adyen.cockpit.api.CockpitPermissions;
 import com.adyen.cockpit.api.CockpitRequest;
 import com.adyen.cockpit.api.ErrorCode;
 import com.adyen.cockpit.api.page.ListQuery;
 
+import de.hybris.platform.servicelayer.exceptions.UnknownIdentifierException;
+import de.hybris.platform.servicelayer.user.UserService;
 import de.hybris.platform.store.BaseStoreModel;
 import de.hybris.platform.store.services.BaseStoreService;
 
@@ -24,10 +27,12 @@ public abstract class AbstractAccountRoute extends AbstractCockpitRoute
 
 	private AccountService accountService;
 	private BaseStoreService baseStoreService;
+	private CockpitStoreAssignmentService assignmentService;
+	private UserService userService;
 
 	protected AbstractAccountRoute(final String path)
 	{
-		super(Method.GET, path, AccountPermissions.VIEW, false, null);
+		super(Method.GET, path, CockpitPermissions.READ, false, null);
 	}
 
 	protected AccountService account()
@@ -45,16 +50,27 @@ public abstract class AbstractAccountRoute extends AbstractCockpitRoute
 			{
 				found = baseStoreService.getBaseStoreForUid(uid);
 			}
-			catch (final RuntimeException e)
+			catch (final UnknownIdentifierException e)
 			{
-				// An unknown uid: refused below like a missing one.
+				// Refused below like a missing uid.
 			}
 		}
+		requireAssigned(found);
 		if (found == null)
 		{
 			throw new CockpitApiException(ErrorCode.UNKNOWN_STORE, "Unknown base store.", STORE, null);
 		}
 		return found;
+	}
+
+	/** A limited user gets the same refusal for an unknown store, so the answer does not reveal which stores exist. */
+	protected void requireAssigned(final BaseStoreModel store)
+	{
+		if (assignmentService.isLimited()
+				&& (store == null || !assignmentService.mayAccess(userService.getCurrentUser(), store)))
+		{
+			throw new CockpitApiException(ErrorCode.STORE_NOT_ASSIGNED, "This store is not assigned to you.", STORE, null);
+		}
 	}
 
 	protected ListQuery listQuery(final CockpitRequest request, final String... filters)
@@ -78,5 +94,15 @@ public abstract class AbstractAccountRoute extends AbstractCockpitRoute
 	public void setBaseStoreService(final BaseStoreService baseStoreService)
 	{
 		this.baseStoreService = baseStoreService;
+	}
+
+	public void setAssignmentService(final CockpitStoreAssignmentService assignmentService)
+	{
+		this.assignmentService = assignmentService;
+	}
+
+	public void setUserService(final UserService userService)
+	{
+		this.userService = userService;
 	}
 }

@@ -23,6 +23,7 @@ describe('AccountError', () => {
   it('offers no retry for an error a repeat cannot change', async () => {
     for (const code of [
       'STORE_NOT_CONNECTED',
+      'STORE_NOT_ASSIGNED',
       'REQUEST_REJECTED',
       'UNKNOWN_STORE',
       'INVALID_REQUEST',

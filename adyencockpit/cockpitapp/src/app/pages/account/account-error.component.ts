@@ -1,16 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap } from 'rxjs';
 
 import { BAlert, BButton } from '../../bento';
 import { ApiError } from '../../core/api-error';
 import { SESSION_ENDED_CODE } from '../../core/api-error-handling';
-import { CockpitApiService } from '../../core/cockpit-api.service';
+import { PERMISSION, Permissions } from '../../core/permissions';
 
 /** Asking again gives the same answer. */
 const NOT_RETRYABLE = [
   'STORE_NOT_CONNECTED',
+  'STORE_NOT_ASSIGNED',
   'REQUEST_REJECTED',
   'UNKNOWN_STORE',
   'INVALID_REQUEST',
@@ -28,12 +27,12 @@ const NOT_RETRYABLE = [
       @if (error().correlationId) {
         <div class="reference">Reference: <code>{{ error().correlationId }}</code></div>
       }
-      @if (canRetry() || admin()) {
+      @if (canRetry() || canConnect()) {
         <div bAlertActions>
           @if (canRetry()) {
             <button bButton type="button" variant="secondary" [condensed]="true" (click)="retry.emit()">Try again</button>
           }
-          @if (admin()) {
+          @if (canConnect()) {
             <a bButton variant="secondary" [condensed]="true" routerLink="/setup">Connect Adyen</a>
           }
         </div>
@@ -50,19 +49,9 @@ export class AccountError {
 
   protected readonly canRetry = computed(() => this.retryable() && !NOT_RETRYABLE.includes(this.error().code));
 
-  private readonly api = inject(CockpitApiService);
-  /** True only for an administrator looking at a store that is not connected. */
-  protected readonly admin = toSignal(
-    toObservable(this.error).pipe(
-      switchMap((error) =>
-        error.code === 'STORE_NOT_CONNECTED'
-          ? this.api.bootstrap$.pipe(
-              map((bootstrap) => bootstrap.admin),
-              catchError(() => of(false)),
-            )
-          : of(false),
-      ),
-    ),
-    { initialValue: false },
+  private readonly permissions = inject(Permissions);
+  /** The link leads to the setup page, which only this permission may use. */
+  protected readonly canConnect = computed(
+    () => this.error().code === 'STORE_NOT_CONNECTED' && this.permissions.can(PERMISSION.credentials),
   );
 }

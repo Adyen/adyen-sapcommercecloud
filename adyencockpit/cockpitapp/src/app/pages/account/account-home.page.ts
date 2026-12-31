@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, tap } from 'rxjs';
 
 import { BButton, BCard, BEmptyState, BPageHeader, BSkeleton, BTag } from '../../bento';
-import { CockpitApiService, StoreSetup } from '../../core/cockpit-api.service';
+import { Bootstrap, CockpitApiService, StoreSetup } from '../../core/cockpit-api.service';
+import { PERMISSION, Permissions, STORE_NOT_ASSIGNED_DETAILS, STORE_NOT_ASSIGNED_TITLE } from '../../core/permissions';
 import { toApiError } from '../../core/api-error-handling';
 import { ApiError } from '../../core/api-error';
 import { AccountError } from './account-error.component';
 
-type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[]; admin: boolean } | { state: 'failed'; error: ApiError };
+type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[] } | { state: 'failed'; error: ApiError };
 
 @Component({
   selector: 'adyen-account-home-page',
@@ -34,7 +35,7 @@ type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[]; admin
       @default {
         <b-card title="Base stores">
           @if (stores().length === 0) {
-            <b-empty-state title="No base stores" details="Create a base store in Backoffice first." />
+            <b-empty-state [title]="emptyTitle()" [details]="emptyDetails()" />
           } @else {
             <ul>
               @for (store of stores(); track store.uid) {
@@ -44,7 +45,7 @@ type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[]; admin
                     <a bButton variant="secondary" [condensed]="true" [routerLink]="['/account', store.uid, 'merchants']">Browse merchant accounts</a>
                   } @else {
                     <b-tag color="orange">No Management API key</b-tag>
-                    @if (admin()) {
+                    @if (canConnect()) {
                       <a bButton variant="tertiary" [condensed]="true" routerLink="/setup">Connect Adyen</a>
                     } @else {
                       <span>Ask an administrator to connect this store.</span>
@@ -60,9 +61,12 @@ type Load = { state: 'loading' } | { state: 'ready'; stores: StoreSetup[]; admin
   `,
 })
 export class AccountHomePage {
+  private readonly api = inject(CockpitApiService);
+  private readonly permissions = inject(Permissions);
+
   protected readonly load = toSignal(
-    inject(CockpitApiService).loadBootstrap().pipe(
-      map((data): Load => ({ state: 'ready', stores: data.stores, admin: data.admin })),
+    this.freshBootstrap().pipe(
+      map((data): Load => ({ state: 'ready', stores: data.stores })),
       catchError((err: unknown) => of<Load>({ state: 'failed', error: toApiError(err) })),
     ),
     { initialValue: { state: 'loading' } as Load },
@@ -73,13 +77,28 @@ export class AccountHomePage {
     return load.state === 'ready' ? load.stores : [];
   });
 
-  protected readonly admin = computed(() => {
-    const load = this.load();
-    return load.state === 'ready' && load.admin;
-  });
+  protected readonly canConnect = computed(() => this.permissions.can(PERMISSION.credentials));
+
+  protected readonly emptyTitle = computed(() => (this.permissions.storeLimited() ? STORE_NOT_ASSIGNED_TITLE : 'No base stores'));
+  protected readonly emptyDetails = computed(() =>
+    this.permissions.storeLimited() ? STORE_NOT_ASSIGNED_DETAILS : 'Create a base store in Backoffice first.',
+  );
 
   protected readonly failure = computed<ApiError | null>(() => {
     const load = this.load();
     return load.state === 'failed' ? load.error : null;
   });
+
+  /** Asked again on every visit: a store may have been connected since the app started. */
+  private freshBootstrap(): Observable<Bootstrap> {
+    this.api.reload();
+    return this.api.bootstrap$.pipe(
+      tap(() => {
+        // Only after a good answer: reloading rebuilds this page, so doing it on a failure would loop.
+        if (this.permissions.status() === 'failed') {
+          this.permissions.reload();
+        }
+      }),
+    );
+  }
 }

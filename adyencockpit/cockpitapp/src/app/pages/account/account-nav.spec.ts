@@ -30,6 +30,31 @@ describe('the Account entry of the navigation', () => {
   });
 });
 
+describe('the store picker inside the shell', () => {
+  it('recovers the permissions when only the first bootstrap failed', async () => {
+    const backend = new AccountBackend();
+    backend.admin = true;
+    backend.failure = { status: 502, body: {} };
+    TestBed.configureTestingModule({
+      providers: [provideRouter(accountRoutes), provideHttpClient(withInterceptors([backend.interceptor]))],
+    });
+    const fixture = TestBed.createComponent(AppComponent);
+    await fixture.whenStable();
+    backend.failure = null;
+
+    await TestBed.inject(Router).navigateByUrl('/account');
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    const text = (fixture.nativeElement as HTMLElement).querySelector('main')?.textContent;
+    expect(text).toContain('Connect Adyen');
+    expect(text).not.toContain('Ask an administrator');
+    expect(backend.to(/bootstrap$/).length).toBeLessThan(6);
+  });
+});
+
 describe('the navigation inside a merchant account', () => {
   const base = '/account/us/merchants/StubMerchantA';
 

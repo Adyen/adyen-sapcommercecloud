@@ -40,7 +40,10 @@ public interface CockpitRoute
 	/** Relative to the servlet mapping, with {@code {name}} segments for path variables. */
 	String path();
 
-	/** The Spring Security authority required, or {@link #AUTHENTICATED}. Never blank. */
+	/**
+	 * A permission of the cockpit's permission matrix (see {@link CockpitPermissions}), or
+	 * {@link #AUTHENTICATED}. Never blank.
+	 */
 	String permission();
 
 	/** True for every route that changes state; such a route is only served to a trusted write. */
@@ -53,14 +56,22 @@ public interface CockpitRoute
 	String auditAction();
 
 	/**
+	 * The name of the path variable that carries a base store uid, for a route that works on one store; null
+	 * for a route that is not store-scoped. The servlet resolves the store, answers 404 for an unknown one and
+	 * applies the live-store rule to a dangerous route.
+	 */
+	default String storeVariable()
+	{
+		return null;
+	}
+
+	/**
 	 * What a caller without {@link #permission()} is told. A route may override it with a text of its own; it
-	 * must never include submitted values. The default names the administrator role when that is what the route
-	 * requires, and is otherwise a generic refusal.
+	 * must never include submitted values.
 	 */
 	default String permissionDeniedMessage()
 	{
-		return CockpitAccess.ADMIN_AUTHORITY.equals(permission()) ? "This action requires a Backoffice administrator."
-				: "You do not have permission to do this.";
+		return "You do not have permission to do this.";
 	}
 
 	CockpitResponse handle(CockpitRequest request);

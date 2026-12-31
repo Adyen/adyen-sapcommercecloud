@@ -13,6 +13,7 @@ public abstract class AbstractCockpitRoute implements CockpitRoute
 	private final boolean write;
 	private final boolean dangerous;
 	private final String auditAction;
+	private String storeVariable;
 
 	protected AbstractCockpitRoute(final Method method, final String path, final String permission, final boolean write,
 			final boolean dangerous, final String auditAction)
@@ -66,6 +67,18 @@ public abstract class AbstractCockpitRoute implements CockpitRoute
 	public String auditAction()
 	{
 		return auditAction;
+	}
+
+	@Override
+	public String storeVariable()
+	{
+		return storeVariable;
+	}
+
+	/** Declares the route store-scoped; call it from the constructor, like the rest of the declaration. */
+	protected void storeVariable(final String storeVariable)
+	{
+		this.storeVariable = storeVariable;
 	}
 
 	@Override
